@@ -97,6 +97,7 @@ def evaluate(folder):
             timing[key] = (matching[0]['senderMonotonicNs'] - start) / 1e6 if matching else None
         timings.append(timing)
     return {'trialId': manifest.get('trialId'), 'label': manifest.get('label'), 'trialOrder': manifest.get('trialOrder'),
+        'inference': manifest.get('inference'),
         'visualReconstruction': {'alignedSamples': len(valid), 'pairedSamples': len(paired),
             'delayedOnlySamples': len(valid) - len(paired), 'allDelayed': means(valid, 'delayed'),
             'pairedDelayed': means(paired, 'delayed'), 'pairedPredicted': means(paired, 'predicted'),

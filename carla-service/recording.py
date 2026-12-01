@@ -111,17 +111,31 @@ class TrialRecorder:
                 self.error = type(error).__name__
                 self.active = False
 
-    def stop(self):
+    def stop(self, final_metadata=None):
         with self.lock:
             if self.worker is None:
                 return self.state()
-            self.record('trial:stop', {'dropped': self.dropped})
+            stop_payload = {'dropped': self.dropped}
+            if final_metadata:
+                stop_payload.update(deepcopy(final_metadata))
+            self.record('trial:stop', stop_payload)
             self.active = False
             self.done.set()
             worker = self.worker
+            folder = getattr(self, 'folder', None)
         worker.join(timeout=10)
         if worker.is_alive():
             raise RuntimeError('Trial writer is still flushing; wait before starting another trial')
+        if final_metadata and folder is not None:
+            manifest_path = folder / 'manifest.json'
+            if manifest_path.is_file():
+                try:
+                    manifest = json.loads(manifest_path.read_text(encoding='utf8'))
+                    manifest.update(deepcopy(final_metadata))
+                    manifest_path.write_text(json.dumps(manifest, indent=2), encoding='utf8')
+                except Exception as error:
+                    with self.lock:
+                        self.error = type(error).__name__
         with self.lock:
             self.worker = None
         return self.state()

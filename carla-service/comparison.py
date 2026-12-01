@@ -1,10 +1,14 @@
 """Time-aligned video experiment. Predictor inputs never include the reference."""
 from collections import deque
 from dataclasses import dataclass
+import inspect
+import logging
 import math
 import threading
 import time
 from prediction import DEFAULT_RAFT_ITERATIONS
+
+log = logging.getLogger('ghostdriver')
 
 DELAYS = (0, 100, 200, 500, 800)
 VIEWS = ('compare', 'delayed', 'predicted', 'reference')
@@ -62,12 +66,14 @@ class FrameHistory:
 
 
 def image_metrics(candidate, reference):
-    """Full-image MAE/PSNR and local Gaussian-window SSIM, before HUD/boxes."""
+    """Full-image MAE/PSNR and local Gaussian-window SSIM in FP64, before HUD/boxes."""
     import cv2
     import numpy as np
     if candidate.shape != reference.shape:
         raise ValueError('Metric images must have matching shapes')
     a, b = candidate.astype(np.float64), reference.astype(np.float64)
+    if not (np.isfinite(a).all() and np.isfinite(b).all()):
+        raise ValueError('Metric images contain NaN or Inf values')
     mse = float(np.mean((a - b) ** 2))
     mu_a, mu_b = cv2.GaussianBlur(a, (11, 11), 1.5), cv2.GaussianBlur(b, (11, 11), 1.5)
     var_a = cv2.GaussianBlur(a * a, (11, 11), 1.5) - mu_a * mu_a
@@ -75,17 +81,36 @@ def image_metrics(candidate, reference):
     cov = cv2.GaussianBlur(a * b, (11, 11), 1.5) - mu_a * mu_b
     ssim = ((2 * mu_a * mu_b + 6.5025) * (2 * cov + 58.5225) /
             ((mu_a * mu_a + mu_b * mu_b + 6.5025) * (var_a + var_b + 58.5225)))
-    return {'mae': float(np.mean(np.abs(a - b))),
-            'psnr': None if mse == 0 else float(10 * math.log10(255 ** 2 / mse)),
-            'identical': mse == 0, 'ssim': float(np.mean(ssim))}
+    mae_val = float(np.mean(np.abs(a - b)))
+    ssim_val = float(np.mean(ssim))
+    psnr_val = None if mse == 0 else float(10 * math.log10(255 ** 2 / mse))
+    if not (math.isfinite(mae_val) and math.isfinite(ssim_val) and (psnr_val is None or math.isfinite(psnr_val))):
+        raise ValueError('Computed image metrics are non-finite')
+    return {'mae': mae_val, 'psnr': psnr_val, 'identical': mse == 0, 'ssim': ssim_val}
+
+
+def _call_predict_pair(predictor, earlier, baseline, interval, horizon, frame_id=None):
+    fn = predictor.predict_pair
+    try:
+        sig = inspect.signature(fn)
+        if 'frame_id' in sig.parameters or any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+        ):
+            return fn(earlier, baseline, interval, horizon, frame_id=frame_id)
+    except (TypeError, ValueError):
+        pass
+    return fn(earlier, baseline, interval, horizon)
 
 
 class ComparisonPipeline:
-    def __init__(self, device='auto', raft_weights=None, delay_ms=200, method='raft', view='compare', reference=False, raft_iterations=DEFAULT_RAFT_ITERATIONS):
+    def __init__(self, device='auto', raft_weights=None, delay_ms=200, method='raft', view='compare',
+                 reference=False, raft_iterations=DEFAULT_RAFT_ITERATIONS, precision='auto'):
         self.history = FrameHistory()
         self.device, self.raft_weights = device, raft_weights
-        self.raft_iterations = raft_iterations
+        self.raft_iterations = int(raft_iterations)
+        self.precision = precision
         self.predictors = {}
+        self.invalid_predictions = 0
         self.lock = threading.Lock()
         self.revision = 0
         self.settings = {}
@@ -161,16 +186,21 @@ class ComparisonPipeline:
                 try:
                     method = settings['method']
                     if method not in self.predictors:
-                        kwargs = {'device': self.device, 'iterations': self.raft_iterations}
+                        kwargs = {'device': self.device, 'iterations': self.raft_iterations, 'precision': self.precision}
                         if self.raft_weights is not None:
                             kwargs['weights'] = self.raft_weights
                         self.predictors[method] = PredictionView(method, **kwargs)
                     predict_started = time.monotonic()
                     earlier = pixels(previous)
-                    predicted = self.predictors[method].predict_pair(earlier, baseline, interval, horizon)
+                    predicted = _call_predict_pair(
+                        self.predictors[method], earlier, baseline, interval, horizon, frame_id=delayed.frame_id
+                    )
                     details['predictionMs'] = (time.monotonic() - predict_started) * 1000
                 except Exception as error:
                     # A failed estimate is never silently replaced by the reference.
+                    self.invalid_predictions += 1
+                    log.warning('Comparison prediction failed on delayed frame %s (%s).',
+                                delayed.frame_id, error)
                     details['predictionStatus'] = 'unavailable: ' + type(error).__name__
             else:
                 details['predictionStatus'] = 'buffering'
@@ -189,7 +219,14 @@ class ComparisonPipeline:
         metrics = {'enabled': False}
         if annotate:
             # Detection operates on the delayed observation, never leaks reference pixels.
-            annotated, metrics = annotate(baseline, timestamp=delayed.timestamp)
+            try:
+                sig = inspect.signature(annotate)
+                if 'frame_id' in sig.parameters:
+                    annotated, metrics = annotate(baseline, timestamp=delayed.timestamp, frame_id=delayed.frame_id)
+                else:
+                    annotated, metrics = annotate(baseline, timestamp=delayed.timestamp)
+            except (TypeError, ValueError):
+                annotated, metrics = annotate(baseline, timestamp=delayed.timestamp)
         else:
             annotated = baseline
 
@@ -215,3 +252,27 @@ class ComparisonPipeline:
         if settings['view'] == 'predicted' and predicted is None:
             return None, {**details, 'status': 'unavailable'}, samples, metrics
         return (panels[0] if len(panels) == 1 else np.hstack(panels)), details, samples, metrics
+
+    def runtime_metadata(self):
+        with self.lock:
+            method = self.settings.get('method', 'off')
+            raft_iterations = self.raft_iterations
+            precision = self.precision
+        predictor = self.predictors.get(method) or self.predictors.get('raft')
+        meta = predictor.runtime_metadata() if predictor is not None and hasattr(predictor, 'runtime_metadata') else {}
+        invalid_total = max(self.invalid_predictions, int(meta.get('invalid_predictions', 0)))
+        return {
+            'device': meta.get('device', self.device),
+            'device_name': meta.get('device_name'),
+            'compute_capability': meta.get('compute_capability'),
+            'requested_precision': precision,
+            'precision': meta.get('precision', 'fp32'),
+            'raft_iterations': raft_iterations,
+            'raft_mixed_precision': bool(meta.get('raft_mixed_precision', False)),
+            'amp_enabled': bool(meta.get('amp_enabled', False)),
+            'fallback_occurred': bool(meta.get('fallback_occurred', False)),
+            'fallback_count': int(meta.get('fallback_count', 0)),
+            'fallback_attempts': int(meta.get('fallback_attempts', 0)),
+            'invalid_predictions': invalid_total,
+            'fp16_disabled_due_to_instability': bool(meta.get('fp16_disabled_due_to_instability', False)),
+        }

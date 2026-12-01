@@ -84,12 +84,15 @@ For a lighter RAFT test, run this from the project root on the GPU computer:
 ```
 
 Predicted-only sends one panel and avoids YOLO annotation work in the research
-pipeline. Six RAFT iterations trade possible accuracy for less computation; the
-default is 9. Existing sender `.env` files retain their saved value: set
-`RAFT_ITERATIONS=9` there, or pass `--raft-iterations 9`, and restart the sender
-to use nine refinements. The live pipeline, model checks and offline benchmark
-share the nine-iteration default. This reduces refinement work compared with 12;
-the FPS and accuracy difference must be measured on the GPU computer.
+pipeline. The default is 6 RAFT refinement iterations with automatic FP16 mixed
+precision (`AI_PRECISION=auto`) on supported NVIDIA CUDA GPUs (Compute
+Capability >= 7.0) and FP32 fallback on CPU, older GPUs, or numerical
+instability. Existing sender `.env` files retain their saved value: set
+`RAFT_ITERATIONS=6` (or `9` for the previous baseline) and `AI_PRECISION=auto`
+(or `fp32`), or pass `--raft-iterations` / `--precision`, and restart the
+sender. The live pipeline, model checks and offline benchmark share the
+6-iteration default. The FPS and accuracy difference must be measured on the
+GPU computer.
 Check the startup log for `RAFT-Small device: cuda:0` and compare
 dashboard FPS and prediction compute time against the original configuration.
 Use `--view compare` for side-by-side output. Pass the same `--raft-iterations`

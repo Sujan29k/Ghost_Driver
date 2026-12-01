@@ -9,7 +9,7 @@ from .extractor import BasicEncoder, SmallEncoder
 from .corr import CorrBlock, AlternateCorrBlock
 from .utils.utils import bilinear_sampler, coords_grid, upflow8
 
-autocast = partial(torch.amp.autocast, 'cuda')
+autocast = partial(torch.amp.autocast, 'cuda', dtype=torch.float16)
 
 
 class RAFT(nn.Module):
@@ -74,7 +74,7 @@ class RAFT(nn.Module):
         return up_flow.reshape(N, 2, 8*H, 8*W)
 
 
-    def forward(self, image1, image2, iters=12, flow_init=None, upsample=True, test_mode=False):
+    def forward(self, image1, image2, iters=12, flow_init=None, upsample=True, test_mode=False, mixed_precision=None):
         """ Estimate optical flow between pair of frames """
 
         image1 = 2 * (image1 / 255.0) - 1.0
@@ -83,13 +83,16 @@ class RAFT(nn.Module):
         image1 = image1.contiguous()
         image2 = image2.contiguous()
 
+        use_amp = bool(self.args.mixed_precision if mixed_precision is None else mixed_precision) and image1.is_cuda
+
         hdim = self.hidden_dim
         cdim = self.context_dim
 
         # run the feature network
-        with autocast(enabled=self.args.mixed_precision):
+        with autocast(enabled=use_amp):
             fmap1, fmap2 = self.fnet([image1, image2])
 
+        # Keep correlation features and 4D correlation volume in FP32 for stability.
         fmap1 = fmap1.float()
         fmap2 = fmap2.float()
         if self.args.alternate_corr:
@@ -98,7 +101,7 @@ class RAFT(nn.Module):
             corr_fn = CorrBlock(fmap1, fmap2, radius=self.args.corr_radius)
 
         # run the context network
-        with autocast(enabled=self.args.mixed_precision):
+        with autocast(enabled=use_amp):
             cnet = self.cnet(image1)
             net, inp = torch.split(cnet, [hdim, cdim], dim=1)
             net = torch.tanh(net)
@@ -107,7 +110,7 @@ class RAFT(nn.Module):
         coords0, coords1 = self.initialize_flow(image1)
 
         if flow_init is not None:
-            coords1 = coords1 + flow_init
+            coords1 = coords1 + flow_init.float()
 
         flow_predictions = []
         for itr in range(iters):
@@ -115,21 +118,22 @@ class RAFT(nn.Module):
             corr = corr_fn(coords1) # index correlation volume
 
             flow = coords1 - coords0
-            with autocast(enabled=self.args.mixed_precision):
+            with autocast(enabled=use_amp):
                 net, up_mask, delta_flow = self.update_block(net, inp, corr, flow)
 
-            # F(t+1) = F(t) + \Delta(t)
-            coords1 = coords1 + delta_flow
+            # Accumulate coordinates in FP32 to prevent FP16 drift/overflow: F(t+1) = F(t) + \Delta(t)
+            coords1 = coords1 + delta_flow.float()
 
-            # upsample predictions
+            # upsample predictions in FP32
             if up_mask is None:
                 flow_up = upflow8(coords1 - coords0)
             else:
-                flow_up = self.upsample_flow(coords1 - coords0, up_mask)
+                flow_up = self.upsample_flow(coords1 - coords0, up_mask.float())
 
+            flow_up = flow_up.float()
             flow_predictions.append(flow_up)
 
         if test_mode:
-            return coords1 - coords0, flow_up
+            return (coords1 - coords0).float(), flow_up
 
         return flow_predictions

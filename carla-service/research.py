@@ -13,7 +13,7 @@ log = logging.getLogger('ghostdriver')
 
 class ResearchController:
     def __init__(self, world, client, carla, vehicle, controls, pipeline, record_dir,
-                 tm_port=8000, seed=2026, direction_limit=1.0, metadata=None):
+                 tm_port=8000, seed=2026, direction_limit=1.0, metadata=None, inference_stats=None):
         self.world, self.client, self.carla, self.vehicle = world, client, carla, vehicle
         self.controls, self.pipeline = controls, pipeline
         self.tm_port, self.seed, self.direction_limit = tm_port, seed, direction_limit
@@ -22,6 +22,8 @@ class ResearchController:
         self.policy = TakeoverPolicy()
         self.recorder = TrialRecorder(record_dir)
         self.metadata = metadata or {}
+        self.inference_stats = inference_stats
+        self._trial_inference_start = None
         self.autopilot = False
         self.actuation_lock = threading.RLock()
         self.state_lock = threading.RLock()
@@ -190,14 +192,26 @@ class ResearchController:
             self.recorder.record('policy', self.policy.settings)
         elif action == 'trial':
             if data.get('operation') == 'start':
-                self.recorder.start({**self.metadata, 'map': self.world.get_map().name,
+                start_inf = self.inference_stats() if callable(self.inference_stats) else self.metadata.get('inference')
+                self._trial_inference_start = dict(start_inf) if isinstance(start_inf, dict) else None
+                trial_meta = {**self.metadata, 'map': self.world.get_map().name,
                     'scenario': self.scenarios.snapshot(), 'route': self.routes.snapshot(),
                     'video': self.pipeline.configuration() if self.pipeline else None,
-                    'policy': self.policy.settings, 'seed': self.scenarios.state.get('seed', self.seed)},
+                    'policy': self.policy.settings, 'seed': self.scenarios.state.get('seed', self.seed)}
+                if start_inf is not None:
+                    trial_meta['inference'] = {
+                        **start_inf,
+                        'fallback_occurred': False,
+                        'fallback_count': 0,
+                        'fallback_attempts': 0,
+                        'invalid_predictions': 0,
+                        'invalid_detections': 0,
+                    }
+                self.recorder.start(trial_meta,
                     label=data.get('label', ''), save_frames=data.get('saveFrames', False), order=data.get('order', 1))
             elif data.get('operation') == 'stop':
                 self.recorder.record('trial:outcome', {'outcome': data.get('outcome', 'unspecified')})
-                self.recorder.stop()
+                self.recorder.stop(final_metadata=self._final_trial_inference())
             else:
                 raise ValueError('Invalid trial operation')
         else:
@@ -258,6 +272,29 @@ class ResearchController:
                 'video': self.pipeline.configuration() if self.pipeline else None,
                 'trial': self.recorder.state()}
 
+    def _final_trial_inference(self):
+        if not callable(self.inference_stats):
+            return None
+        current = self.inference_stats()
+        if not isinstance(current, dict):
+            return None
+        baseline = self._trial_inference_start or {}
+        fb_count = max(0, int(current.get('fallback_count', 0)) - int(baseline.get('fallback_count', 0)))
+        fb_attempts = max(0, int(current.get('fallback_attempts', 0)) - int(baseline.get('fallback_attempts', 0)))
+        invalid_preds = max(0, int(current.get('invalid_predictions', 0)) - int(baseline.get('invalid_predictions', 0)))
+        invalid_dets = max(0, int(current.get('invalid_detections', 0)) - int(baseline.get('invalid_detections', 0)))
+        self._trial_inference_start = None
+        return {
+            'inference': {
+                **current,
+                'fallback_occurred': fb_count > 0,
+                'fallback_count': fb_count,
+                'fallback_attempts': fb_attempts,
+                'invalid_predictions': invalid_preds,
+                'invalid_detections': invalid_dets,
+            }
+        }
+
     def close(self):
         self.controls.stop('Sender shutdown')
         with self.actuation_lock:
@@ -273,4 +310,4 @@ class ResearchController:
         try:
             self.scenarios.reset()
         finally:
-            self.recorder.stop()
+            self.recorder.stop(final_metadata=self._final_trial_inference())

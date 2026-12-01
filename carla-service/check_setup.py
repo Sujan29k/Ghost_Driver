@@ -9,10 +9,14 @@ def main():
     if '--help' not in sys.argv and '-h' not in sys.argv:
         from dotenv import load_dotenv
         load_dotenv(Path(__file__).with_name('.env'))
+    from precision import PRECISION_CHOICES
+    from prediction import DEFAULT_RAFT_ITERATIONS
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--models-only', action='store_true', help='Skip CARLA client/server checks')
     parser.add_argument('--prediction', choices=['off', 'raft', 'farneback'], default=os.getenv('PREDICTION', 'off'))
     parser.add_argument('--device', default=os.getenv('AI_DEVICE', 'auto'))
+    parser.add_argument('--precision', choices=list(PRECISION_CHOICES), default=os.getenv('AI_PRECISION', 'auto'))
+    parser.add_argument('--raft-iterations', type=int, default=int(os.getenv('RAFT_ITERATIONS', DEFAULT_RAFT_ITERATIONS)))
     parser.add_argument('--image', type=Path, help='Optional saved camera image for a real detection check')
     parser.add_argument('--output', type=Path, help='Save the annotated test image')
     parser.add_argument('--host', default=os.getenv('CARLA_HOST', '127.0.0.1'))
@@ -20,6 +24,8 @@ def main():
     args = parser.parse_args()
     if args.prediction not in ('off', 'raft', 'farneback'):
         parser.error('PREDICTION must be off, raft or farneback')
+    if not 1 <= args.raft_iterations <= 32:
+        parser.error('--raft-iterations must be between 1 and 32')
     try:
         if sys.version_info < (3, 10):
             raise RuntimeError('Use Python 3.10+ with a matching CARLA client; the old Python 3.7 environment is incompatible.')
@@ -29,7 +35,10 @@ def main():
         import aiortc, socketio, dotenv, certifi  # Verify sender dependencies too.
         from perception import Perception
         print(f'Python {sys.version.split()[0]} | torch {torch.__version__} | CUDA available: {torch.cuda.is_available()}')
-        model = Perception(device=args.device, prediction=args.prediction)
+        model = Perception(device=args.device, prediction=args.prediction,
+                           raft_iterations=args.raft_iterations, precision=args.precision)
+        inf_meta = model.runtime_metadata()
+        print('Inference precision:', inf_meta)
         print('YOLO checkpoint classes:', model.model.names)
         pixels = cv2.imread(str(args.image)) if args.image else np.zeros((360, 640, 3), dtype=np.uint8)
         if pixels is None:

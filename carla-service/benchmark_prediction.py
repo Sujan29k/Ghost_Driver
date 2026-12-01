@@ -8,6 +8,7 @@ import statistics
 import time
 
 from evaluate_trials import validate_alignment
+from precision import PRECISION_CHOICES
 from prediction import DEFAULT_RAFT_WEIGHTS, DEFAULT_RAFT_ITERATIONS, PredictionView, warp_flow
 
 
@@ -90,6 +91,8 @@ def main():
     parser.add_argument('--method', choices=('raft', 'farneback'), default='raft')
     parser.add_argument('--weights', type=Path, default=DEFAULT_RAFT_WEIGHTS)
     parser.add_argument('--device', default='auto')
+    parser.add_argument('--precision', choices=list(PRECISION_CHOICES), default='auto',
+                        help='Inference precision: auto (FP16 on supported CUDA GPU, else FP32), fp16, or fp32')
     parser.add_argument('--raft-iterations', type=int, default=DEFAULT_RAFT_ITERATIONS, help='Match the sender setting for comparable results (default: %(default)s)')
     parser.add_argument('--scales', type=float, nargs='+', default=[0.7, 1.0])
     parser.add_argument('--caps', type=cap_value, nargs='+', default=[80, 160, None])
@@ -105,11 +108,13 @@ def main():
     paths = sorted({path.resolve() for trial in args.trials for path in trial.glob('frames-*.npz')})
     if not paths:
         parser.error('No saved samples. Enable Save raw aligned images when recording.')
-    predictor = PredictionView(args.method, weights=args.weights, device=args.device, iterations=args.raft_iterations)
+    predictor = PredictionView(args.method, weights=args.weights, device=args.device,
+                               iterations=args.raft_iterations, precision=args.precision)
     rows, summaries, skipped = benchmark(paths, predictor, list(dict.fromkeys(args.scales)), list(dict.fromkeys(args.caps)))
     args.output.mkdir(parents=True)
     report = {'method': args.method, 'raftIterations': args.raft_iterations if args.method == 'raft' else None,
               'weights': str(args.weights) if args.method == 'raft' else None,
+              'inference': predictor.runtime_metadata(),
               'trials': [str(trial.resolve()) for trial in args.trials],
               'ranking': summaries, 'skipped': skipped,
               'notes': ['Ranked by mean MAE on these samples only; not a validated deployment recommendation.',

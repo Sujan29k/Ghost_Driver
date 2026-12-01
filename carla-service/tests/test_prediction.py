@@ -53,3 +53,16 @@ class PredictionTest(unittest.TestCase):
         self.assertEqual(output.shape, pixels.shape)
         self.assertTrue(metrics['ready'])
         self.assertTrue(np.isfinite(output).all())
+
+    def test_prediction_view_process_handles_invalid_flow_without_crashing_stream(self):
+        import numpy as np
+        from prediction import PredictionView
+        view = PredictionView('farneback', horizon_ms=200)
+        pixels = np.zeros((128, 128, 3), dtype=np.uint8)
+        view.flow = lambda *_: np.full((128, 128, 2), np.nan, dtype=np.float32)
+        view.process(pixels, 0.0, frame_id=1)
+        output, metrics = view.process(pixels, 0.1, frame_id=2)
+        self.assertEqual(output.shape, pixels.shape)
+        self.assertFalse(metrics['ready'])
+        self.assertEqual(metrics['status'], 'invalid')
+        self.assertEqual(view.invalid_predictions, 1)

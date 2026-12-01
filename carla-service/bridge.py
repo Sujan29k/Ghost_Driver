@@ -12,6 +12,7 @@ import queue
 import time
 from control_state import ControlState
 from perception import DEFAULT_WEIGHTS
+from precision import PRECISION_CHOICES, gpu_memory_stats, select_precision
 from prediction import DEFAULT_RAFT_WEIGHTS, DEFAULT_RAFT_ITERATIONS
 from traffic import TrafficScene
 
@@ -46,7 +47,8 @@ async def run(args):
         from comparison import ComparisonPipeline
         pipeline = ComparisonPipeline(args.device, args.raft_weights, args.video_delay,
                                       args.prediction, args.view, args.show_reference,
-                                      raft_iterations=getattr(args, 'raft_iterations', DEFAULT_RAFT_ITERATIONS))
+                                      raft_iterations=getattr(args, 'raft_iterations', DEFAULT_RAFT_ITERATIONS),
+                                      precision=getattr(args, 'precision', 'auto'))
     quit_event = threading.Event()
     controls = ControlState()
     image_lock = threading.Lock()
@@ -309,7 +311,14 @@ async def run(args):
                     if research and research.recorder.active:
                         research.recorder.frame(comparison, samples)
                 else:
-                    output, metrics = perception.process(pixels, timestamp=image.timestamp)
+                    try:
+                        import inspect
+                        if 'frame_id' in inspect.signature(perception.process).parameters:
+                            output, metrics = perception.process(pixels, timestamp=image.timestamp, frame_id=image.frame)
+                        else:
+                            output, metrics = perception.process(pixels, timestamp=image.timestamp)
+                    except (TypeError, ValueError):
+                        output, metrics = perception.process(pixels, timestamp=image.timestamp)
                 with image_lock:
                     latest.update(output=output, output_at=captured_at,
                                   output_frame=output_frame, ai=metrics)
@@ -381,12 +390,14 @@ async def run(args):
                 prediction='off' if pipeline else getattr(args, 'prediction', 'off'),
                 prediction_ms=getattr(args, 'prediction_ms', 250),
                 raft_weights=getattr(args, 'raft_weights', DEFAULT_RAFT_WEIGHTS),
-                raft_iterations=getattr(args, 'raft_iterations', DEFAULT_RAFT_ITERATIONS))
+                raft_iterations=getattr(args, 'raft_iterations', DEFAULT_RAFT_ITERATIONS),
+                precision=getattr(args, 'precision', 'auto'))
         if pipeline and pipeline.configuration()['method'] == 'raft' and pipeline.configuration()['view'] in ('compare', 'predicted'):
             from prediction import PredictionView
             log.info('Loading RAFT-Small comparison checkpoint: %s', args.raft_weights)
             pipeline.predictors['raft'] = PredictionView('raft', weights=args.raft_weights, device=args.device,
-                                                        iterations=getattr(args, 'raft_iterations', DEFAULT_RAFT_ITERATIONS))
+                                                        iterations=getattr(args, 'raft_iterations', DEFAULT_RAFT_ITERATIONS),
+                                                        precision=getattr(args, 'precision', 'auto'))
         set_phase('connecting-carla')
         client = carla.Client(args.host, args.port)
         client.set_timeout(10.0)
@@ -440,15 +451,58 @@ async def run(args):
                     versions[package] = version(package)
                 except PackageNotFoundError:
                     versions[package] = 'not installed'
+            def inference_metadata():
+                try:
+                    import torch as torch_mod
+                except Exception:
+                    torch_mod = None
+                base = select_precision(args.device, getattr(args, 'precision', 'auto'), torch_mod)
+                yolo_meta = perception.runtime_metadata() if (perception is not None and hasattr(perception, 'runtime_metadata')) else {}
+                pipe_meta = pipeline.runtime_metadata() if (pipeline is not None and hasattr(pipeline, 'runtime_metadata')) else {}
+                raft_iters = pipe_meta.get('raft_iterations', getattr(args, 'raft_iterations', DEFAULT_RAFT_ITERATIONS))
+                raft_amp = bool(pipe_meta.get('raft_mixed_precision', base['raft_mixed_precision'] if pipeline else False))
+                yolo_half = bool(yolo_meta.get('yolo_half', base['yolo_half'] if ai_enabled else False))
+                fb_count = int(pipe_meta.get('fallback_count', 0)) + int(yolo_meta.get('fallback_count', 0))
+                fb_attempts = int(pipe_meta.get('fallback_attempts', 0)) + int(yolo_meta.get('fallback_attempts', 0))
+                invalid_preds = int(pipe_meta.get('invalid_predictions', 0))
+                invalid_dets = int(yolo_meta.get('invalid_detections', 0))
+                active_precision = 'mixed_fp16' if (raft_amp or yolo_half) else 'fp32'
+                device_str = pipe_meta.get('device') or yolo_meta.get('device') or base['device']
+                device_name = pipe_meta.get('device_name') or yolo_meta.get('device_name') or base['device_name']
+                return {
+                    'device': device_str,
+                    'device_name': device_name,
+                    'compute_capability': pipe_meta.get('compute_capability') or yolo_meta.get('compute_capability') or base['compute_capability'],
+                    'requested_precision': getattr(args, 'precision', 'auto'),
+                    'precision': active_precision,
+                    'amp_enabled': raft_amp,
+                    'raft_iterations': raft_iters,
+                    'raft_mixed_precision': raft_amp,
+                    'yolo_half': yolo_half,
+                    'yolo_precision': yolo_meta.get('yolo_precision', 'fp16' if yolo_half else 'fp32'),
+                    'fallback_occurred': fb_count > 0,
+                    'fallback_count': fb_count,
+                    'fallback_attempts': fb_attempts,
+                    'invalid_predictions': invalid_preds,
+                    'invalid_detections': invalid_dets,
+                    'fp16_disabled_due_to_instability': bool(
+                        pipe_meta.get('fp16_disabled_due_to_instability', False)
+                        or yolo_meta.get('fp16_disabled_due_to_instability', False)
+                    ),
+                    'gpu_memory': gpu_memory_stats(device_str, torch_mod),
+                }
+
             research = ResearchController(world, client, carla, vehicle, controls, pipeline, args.record_dir,
                 args.tm_port, args.seed, args.direction_speed_limit,
                 {'carlaClient': client.get_client_version(), 'carlaServer': client.get_server_version(),
                  'yolo': {**checkpoint(args.weights), 'classes': getattr(getattr(perception, 'model', None), 'names', None)},
                  'raft': {**checkpoint(args.raft_weights), 'iterations': getattr(args, 'raft_iterations', DEFAULT_RAFT_ITERATIONS)}, 'packages': versions,
+                 'inference': inference_metadata(),
                  'senderSources': {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in Path(__file__).parent.glob('*.py')},
                  'extrapolation': {'flow': 'backward delayed-to-previous', 'motionScale': .7, 'maxDisplacementPixels': 80},
                  'traffic': dict(scene.counts), 'trafficSeed': args.seed,
-                 'camera': {'width': args.width, 'height': args.height, 'fov': 90}})
+                 'camera': {'width': args.width, 'height': args.height, 'fov': 90}},
+                inference_stats=inference_metadata)
             research.attach_sensors()
             operation_worker = threading.Thread(target=operation_loop, name='research-operations', daemon=True)
             operation_worker.start()
@@ -564,6 +618,8 @@ def parse_args(argv=None, environ=None):
     parser.add_argument('--ai', choices=['yolo', 'off'], default=env.get('AI_MODE', 'off'), help='YOLO annotations or raw camera')
     parser.add_argument('--weights', type=Path, default=DEFAULT_WEIGHTS, help='Local trained YOLO checkpoint')
     parser.add_argument('--device', default=env.get('AI_DEVICE', 'auto'), help='auto, cpu, or CUDA index such as 0')
+    parser.add_argument('--precision', choices=list(PRECISION_CHOICES), default=env.get('AI_PRECISION', 'auto'),
+                        help='Inference precision: auto (FP16 on supported CUDA GPU, else FP32), fp16, or fp32')
     parser.add_argument('--confidence', type=float, default=0.4)
     parser.add_argument('--ai-fps', type=float, default=env.get('AI_FPS', '30'), help='Maximum inference frequency; actual FPS depends on compute and transport')
     parser.add_argument('--raft-iterations', type=int, default=env.get('RAFT_ITERATIONS', DEFAULT_RAFT_ITERATIONS), help='RAFT refinements (1-32, default: %(default)s); fewer can be faster but less accurate')
@@ -610,6 +666,8 @@ def parse_args(argv=None, environ=None):
         parser.error('CARLA and traffic manager ports must be between 1 and 65535')
     if args.ai not in ('yolo', 'off') or args.prediction not in ('off', 'raft', 'farneback'):
         parser.error('AI_MODE must be yolo/off and PREDICTION must be off/raft/farneback')
+    if args.precision not in PRECISION_CHOICES:
+        parser.error('AI_PRECISION must be auto, fp16 or fp32')
     if not 0 < args.confidence <= 1 or not 0 < args.ai_fps <= 60:
         parser.error('Confidence must be in (0, 1] and AI FPS in (0, 60]')
     if any(not 0 <= count <= 200 for count in (args.traffic, args.bicycles, args.pedestrians)):
