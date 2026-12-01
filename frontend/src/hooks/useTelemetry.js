@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { socket } from '../services/socket';
 import useVehicleStore from '../store/vehicleStore';
+
 export default function useTelemetry() {
   useEffect(() => {
     const onTelemetry = (data) => {
@@ -15,9 +16,16 @@ export default function useTelemetry() {
         const state = useVehicleStore.getState();
         if (error) return state.patch({ latency: null, networkQuality: 'unknown' });
         const latency = Math.round(performance.now() - start);
-        state.patch({ latency, networkQuality: latency < 50 ? 'excellent' : latency < 100 ? 'good' : latency < 200 ? 'poor' : 'critical' });
+        state.patch({
+          latency,
+          networkQuality: latency < 50 ? 'excellent' : latency < 100 ? 'good' : latency < 200 ? 'poor' : 'critical',
+        });
+        state.recordNetSample({ serverRtt: latency });
       });
     }, 2000);
-    return () => { clearInterval(timer); socket.off('telemetry:update', onTelemetry); };
+    return () => {
+      clearInterval(timer);
+      socket.off('telemetry:update', onTelemetry);
+    };
   }, []);
 }

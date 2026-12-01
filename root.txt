@@ -1,0 +1,1631 @@
+================================================================================
+                                  GHOSTDRIVER
+         TECHNICAL PROJECT REPORT, MATHEMATICAL SPECIFICATION & SYSTEM
+                            ARCHITECTURE DOCUMENT
+================================================================================
+
+DOCUMENT CONTROL & METADATA
+--------------------------------------------------------------------------------
+  Project Name         : GhostDriver
+  Subtitle             : Hybrid Distributed Autonomous Driving Simulation,
+                         Remote Teleoperation, Edge AI Perception & Predictive
+                         Latency-Compensation Research Platform
+  Document Type        : Comprehensive Technical Report & Mathematical Spec
+  Application Version  : 0.2.0
+  Simulator Support    : CARLA v0.9.15 & v0.9.16 (Strict Matching Client/Server)
+  Deployment Topology  : Node A — Local Operator Workstation (macOS / Linux)
+                         Node B — Remote GPU Simulation Host (Windows / Linux)
+  Core Technology Stack: React 19.2, Vite 8.1, Zustand 5.0, Tailwind CSS 3.4,
+                         Node.js >= 22.12, Express 4.19, Socket.IO 4.7/4.8,
+                         Cloudflare Tunnel (cloudflared), WebRTC (Browser API +
+                         Python aiortc 1.10+), Python 3.10+, PyTorch 2.6+,
+                         Ultralytics YOLOv8n 8.3+, Vendored RAFT-Small, OpenCV,
+                         NumPy, CARLA Python API (0.9.15 / 0.9.16)
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+
+  0.  Nomenclature & Mathematical Notation Reference
+  1.  Executive Summary & Abstract
+  2.  Introduction
+      2.1 Background and Motivation
+      2.2 Problem Statement
+      2.3 System Objectives & Core Capabilities
+      2.4 Literature Foundations & Research Context
+  3.  System Architecture & Distributed Topology
+      3.1 Hybrid Two-Node Network & Media Architecture
+      3.2 Operational Node Responsibilities
+      3.3 End-to-End Signaling, Media & Control Lifecycle
+      3.4 Multi-Threaded Sender Concurrency & Isolation Model
+      3.5 Complete Repository & Module Architecture Inventory
+  4.  Subsystem Engineering Design & Implementation
+      4.1 Operator Dashboard (React 19 Frontend)
+      4.2 Signaling, Authentication & Watchdog Hub (Node.js Backend)
+      4.3 Socket.IO v4 & WebRTC Protocol Contract
+      4.4 Multi-Domain Clock Separation Policy
+      4.5 CARLA Bridge, Background Traffic & Release Compatibility
+  5.  Mathematical Foundations, Edge AI Perception & Predictive Extrapolation
+      5.1 Zero-Leakage Delayed-Frame Selection & Temporal Alignment Model
+      5.2 Road-User Object Detection (YOLOv8n Loss, Training & Area Advisory)
+      5.3 Neural Optical Flow Estimation (Vendored RAFT-Small Formulation)
+      5.4 Classical Optical Flow Baseline (Farneback Polynomial Expansion)
+      5.5 Temporal Motion Extrapolation & Bounded Backward Warping (warp_flow)
+      5.6 Time-Aligned Comparison Modes & Offline Weather Dataset
+  6.  Vehicle Kinematics, Route Geometry, Supervised Autonomy & Takeover Policy
+      6.1 Five-State Driving Authority Finite State Machine
+      6.2 Bidirectional Control Mapping & Low-Speed Direction Gating
+      6.3 Kinematic Telemetry, Route Planning & Traffic Manager Control
+      6.4 Ego Safety Sensors & Formal Debounced Multi-Source Takeover Policy
+  7.  Defense-in-Depth Safety Protocols & Fail-Safe Timing Matrix
+  8.  Research Scenarios, Obstruction Geometry & Physical Approximations
+      8.1 Configurable Environmental & Hazard Presets
+      8.2 Vector Geometry of Obstruction Placement & Local Friction Volumes
+      8.3 Mid-Autonomy Hazard Injection & Clean Rollback Guarantees
+      8.4 Scientific Honesty Disclosures & Custom UE 4.26 / Dataset Roadmap
+  9.  Trial Recording, Evaluation Mathematics & Benchmarking Framework
+      9.1 Bounded Asynchronous Trial Recorder & Reproducibility Manifest
+      9.2 Formal Unannotated Image Reconstruction Metrics (MAE, PSNR, SSIM)
+      9.3 Alignment Auditing, Paired Gains & Worse-Case Retention
+      9.4 WebRTC Statistics, Network Grading & Takeover Response Latency
+      9.5 Offline Evaluation & Parameter Sweep CLI Workflows
+  10. Deployment, Configuration & Operations Specification
+      10.1 Hardware, Software & Network Prerequisites
+      10.2 Operator Workstation Setup (macOS / Linux)
+      10.3 Remote GPU Workstation Setup (Windows / Linux — CARLA 0.9.15/0.9.16)
+      10.4 Bridge CLI Flags, Environment Profiles & Credential-Free Packaging
+      10.5 Two-Computer Live Acceptance Verification Checklist
+  11. Testing, Verification & Validation Results
+      11.1 Automated Local Test Suites, Checksums & Smoke Verification
+      11.2 Verified Local Fixture Scope vs. Remaining Live Hardware Validation
+  12. Limitations, Risk Analysis & Future Engineering Roadmap
+  13. Conclusion
+  14. References & Internal Documentation Index
+
+================================================================================
+0. NOMENCLATURE & MATHEMATICAL NOTATION REFERENCE
+================================================================================
+
+  Symbol / Variable       Units / Domain       Definition
+  ----------------------- -------------------- ---------------------------------
+  I_r, I_d, I_p           uint8 (H x W x 3)    Reference, delayed, previous BGR
+  I_hat                   uint8 (H x W x 3)    Extrapolated (predicted) frame
+  t_r, t_d, t_p           seconds (sim)        CARLA elapsed timestamps
+  f_r, f_d, f_p           integer              CARLA simulation frame IDs
+  D                       {0,100,200,500,800}  Injected simulation delay (ms)
+  H_ms, H_s               ms / s               Actual horizon: t_r - t_d
+  Delta_t                 seconds (0, 1]       Motion pair interval: t_d - t_p
+  F_bwd = (u, v)          pixels / pair        Backward optical flow (d -> p)
+  s (motion_scale)        dimensionless (0.7)  Extrapolation damping factor
+  d_max                   pixels (80.0)        Radial displacement cap
+  Delta_raw, Delta_cap    pixels               Raw and clamped warp offsets
+  rho_cap                 fraction [0, 1]      Fraction of clamped flow pixels
+  W, H; W', H'            pixels               Native & RAFT-resized image dims
+  K                       integer [1..32] (9)  RAFT ConvGRU refinement steps
+  L, r                    4 levels, radius 3   RAFT correlation pyramid params
+  C(i,j,k,l)              real                 Scaled 4D all-pairs correlation
+  h_k, z_k, r_k, q_k      R^(96 x H'/8 x W'/8) ConvGRU state & gating tensors
+  A_frac(b)               fraction [0, 1]      YOLO bbox area / frame area
+  MAE, MSE                intensity [0..255]   Mean Absolute / Squared Error
+  PSNR                    decibels (dB)        Peak Signal-to-Noise Ratio
+  SSIM                    dimensionless [-1,1] Gaussian 11x11 Structural Sim.
+  mu_A, sigma_A^2, sig_AB real                 Local Gaussian mean/var/cov
+  C_1, C_2                6.5025, 58.5225      SSIM numerical stability consts
+  v_kmh                   km/h                 3D ego speed magnitude
+  Delta_yaw               degrees [-180, 180)  Signed junction turn angle
+  w_lane                  meters               CARLA road lane width
+  r_hat, f_hat            unit 3D vectors      Waypoint right & forward axes
+  mu                      [0.05, 2.0]          Local CARLA friction coefficient
+  tau_mono                seconds (OS)         Local monotonic clock reading
+  T_ns                    nanoseconds (OS)     senderMonotonicNs trial clock
+  PTS                     90 kHz ticks         WebRTC RTP presentation stamp
+  RTT_video, RTT_server   milliseconds (ms)    Peer ICE RTT & signaling RTT
+
+================================================================================
+1. EXECUTIVE SUMMARY & ABSTRACT
+================================================================================
+
+GhostDriver is a distributed, hybrid autonomous driving simulation, remote
+teleoperation, and edge AI perception platform engineered to connect high-
+fidelity 3D vehicle physics simulators (CARLA v0.9.15 / v0.9.16) executing on
+remote GPU hardware with a responsive, browser-based operator cockpit hosted
+locally on a developer laptop.
+
+The architecture addresses two intertwined engineering challenges:
+  (1) Compute and Network Decoupling: Executing photorealistic rendering,
+      multi-agent traffic physics, YOLOv8n road-user detection, and RAFT-Small
+      neural optical flow inference requires dedicated GPU compute, whereas
+      remote operators frequently work from lightweight laptops behind NAT and
+      firewalls on separate networks. GhostDriver solves this without VPNs or
+      cloud rendering infrastructure by pairing token-authenticated Socket.IO
+      signaling over Cloudflare Tunnels with peer-to-peer or TURN-relayed
+      WebRTC video streaming (`aiortc` sender to browser `RTCPeerConnection`).
+  (2) Scientifically Rigorous Latency-Compensation & Takeover Research:
+      Remote driving under network delay degrades steering stability and hazard
+      response. GhostDriver provides a formally instrumented experimental
+      pipeline capable of injecting controlled simulation-time video delays
+      (0–800 ms), synthesizing forward-extrapolated predictive views via
+      bounded backward optical flow warping (RAFT-Small or OpenCV Farneback)
+      with guaranteed zero future-frame leakage, injecting adverse weather and
+      roadblock scenarios mid-autonomy, enforcing explicit driving authority
+      transitions, and recording reproducible trial logs for offline visual and
+      task-level evaluation.
+
+Safety is implemented via defense-in-depth across browser, backend, and sender:
+dual independent 750 ms watchdogs, monotonic sequence and `commandId` filtering,
+`safetyEpoch`/`generation` race cancellation, automatic braking on camera or
+stream loss, browser focus-loss key clearance, low-speed direction gating, and
+explicit operator acknowledgement for all transitions across five formal driving
+modes (`STOPPED`, `MANUAL`, `AUTONOMOUS`, `TAKEOVER_REQUESTED`,
+`EMERGENCY_STOP`).
+
+Throughout its design, GhostDriver enforces strict scientific and engineering
+honesty: zero silent synthetic fallback for CARLA video, explicit separation of
+unsynchronized host clocks, unannotated ground-truth image scoring retaining
+worse-prediction cases, clear differentiation between network RTT and unmeasured
+glass-to-glass camera-to-display delay, and transparent disclosure of physical
+approximations in stock flood and landslide presets.
+
+================================================================================
+2. INTRODUCTION
+================================================================================
+
+2.1 BACKGROUND AND MOTIVATION
+-----------------------------
+Connected and Autonomous Vehicles (CAVs) operate reliably only within bounded
+Operational Design Domains (ODDs). When an autonomous vehicle encounters
+unmodeled disruptions—such as torrential rainfall reducing tire grip, fallen
+debris or landslides obstructing travel lanes, standing water, ambiguous work
+zones, or safety sensor degradation—remote human teleoperation serves as an
+essential safety fallback to bring the vehicle to a minimal risk condition or
+execute a controlled recovery maneuver.
+
+Deploying and studying remote driving systems exposes three fundamental
+technical barriers:
+  1. Visual Feedback Latency: Every frame traverses capture, perception/AI
+     processing, video encoding, wide-area network transit (potentially via a
+     TURN relay), jitter buffering, decoding, and display scanout. Latencies of
+     even 200–500 ms degrade human tracking performance, inducing steering
+     overshoot, "move-and-wait" hesitation, and delayed hazard braking.
+  2. Distributed Hardware & Firewall Constraints: High-fidelity simulators such
+     as CARLA combined with real-time deep neural networks require CUDA-capable
+     desktop GPUs, while operator consoles run on portable workstations across
+     distinct residential, university, or corporate networks behind restrictive
+     symmetric NATs and firewalls.
+  3. Safety, Authority & Scientific Validity Gaps: Informal teleoperation demos
+     frequently mix manual keyboard inputs with simulator autopilot commands,
+     fail to brake when browser windows lose focus or network links drop, leak
+     future frames into offline prediction benchmarks, or conflate pixel-level
+     PSNR/SSIM scores with proven human driving safety benefits.
+
+GhostDriver was designed from the ground up to resolve these operational,
+safety, and methodological challenges within a single unified codebase.
+
+2.2 PROBLEM STATEMENT
+---------------------
+To construct a trustworthy, reproducible teleoperation and latency-mitigation
+testbed, GhostDriver addresses five concrete engineering problems:
+  1. Secure Cross-Network Transport: Establish low-latency video streaming and
+     authenticated bidirectional control between an operator laptop and a remote
+     GPU host across arbitrary NAT boundaries without exposing unauthenticated
+     endpoints or leaking credentials into client JavaScript bundles.
+  2. Real-Time Isolation of Actuation from AI Compute: Execute neural object
+     detection (YOLOv8n), dense optical flow (RAFT-Small), CARLA RPCs, and
+     trial disk serialization without ever blocking or jittering the 20 Hz
+     vehicle actuation loop or 750 ms safety watchdogs.
+  3. Leak-Free Predictive Display Formulation: Extrapolate delayed visual
+     observations forward in time using actual irregular simulation frame-pair
+     timestamps—never assuming a fixed FPS and never exposing reference frames
+     to the optical flow predictor or object detector.
+  4. Safe Arbitration of Supervised Autonomy and Takeover: Integrate CARLA
+     Traffic Manager lane-following autonomy with bidirectional manual driving
+     (Forward/Reverse) under a deterministic state machine that latches full
+     braking upon hazard/sensor/supervision failures until explicit human
+     acknowledgement.
+  5. Auditable Quantitative Evaluation: Record synchronized, tamper-verifiable
+     experimental manifests, sender-monotonic event streams, and raw aligned
+     BGR frame triplets to evaluate visual reconstruction fidelity separately
+     from human driving task performance.
+
+2.3 SYSTEM OBJECTIVES & CORE CAPABILITIES
+-----------------------------------------
+  - Low-Latency WebRTC Video Transport: Streams 640x360, 90 deg FOV, 30 Hz RGB
+    CARLA frames (or composite multi-panel views) directly via WebRTC (`aiortc`
+    to browser `RTCPeerConnection`) over direct peer links or credentialed TURN
+    relays, accompanied by 1 Hz WebRTC statistics (decoded FPS, interval packet
+    loss %, peer RTT, and selected candidate route).
+  - Edge AI Perception & Predictive Display Pipeline: Runs YOLOv8n road-user
+    detection (`car`, `truck`, `bus`, `person`, `bicycle`, `motorcycle`) with
+    advisory 5% frame-area warnings alongside RAFT-Small (or OpenCV Farneback)
+    backward-flow temporal extrapolation over controlled 0–800 ms delays.
+  - Token-Authenticated Signaling & NAT Traversal: Enforces distinct >=32-char
+    role tokens (`DASHBOARD_TOKEN`, `SENDER_TOKEN`) verified in constant time
+    over Socket.IO v4 via Cloudflare Tunnels (`trycloudflare.com`), dynamically
+    distributing shared STUN/TURN ICE credentials post-authentication.
+  - Explicit Driving Authority & Supervised Autonomy: Arbitrates five formal
+    modes (`STOPPED`, `MANUAL`, `AUTONOMOUS`, `TAKEOVER_REQUESTED`,
+    `EMERGENCY_STOP`), low-speed-gated Reverse control, 300 m lane-following
+    routes (`straight`/`left`/`right`), and a debounced 7-condition takeover
+    policy backed by ego collision, obstacle, and lane-invasion sensors.
+  - Configurable Hazard Scenarios & Clean Restoration: Supports five presets
+    (`normal`, `rain`, `landslide`, `flood`, `combined`) with severity 1–3,
+    seeded placement ~36 m ahead along the active route, localized CARLA
+    friction volumes, custom weather overrides, mid-autonomy injection, and
+    guaranteed weather/actor cleanup.
+  - Defense-in-Depth Fail-Safe Protections: Dual 750 ms watchdogs, monotonic
+    command/epoch cancellation, video staleness gating, browser blur/visibility
+    key clearance, and strict zero-auto-resume brake latching.
+  - Bounded Trial Recording & Offline Evaluation: Non-blocking `TrialRecorder`
+    logging `manifest.json`, `events.jsonl`, and optional `.npz` triplets,
+    paired with `evaluate_trials.py` (MAE, PSNR, SSIM, takeover timings) and
+    `benchmark_prediction.py` (motion-scale / displacement-cap parameter sweeps).
+
+2.4 LITERATURE FOUNDATIONS & RESEARCH CONTEXT
+---------------------------------------------
+GhostDriver integrates concepts and reference models grounded in peer-reviewed
+autonomous driving and computer vision literature (archived in `research_paper/`):
+  - CARLA Simulator (Dosovitskiy et al., CoRL 2017): Unreal Engine 4.26 urban
+    simulator supplying vehicle dynamics, dynamic weather, OpenDRIVE maps,
+    RGB/collision/obstacle/lane sensors, and Traffic Manager navigation.
+  - RAFT: Recurrent All-Pairs Field Transforms for Optical Flow (Teed & Deng,
+    ECCV 2020): Multi-scale 4D correlation pyramid paired with a recurrent
+    ConvGRU update operator; GhostDriver vendors the lightweight RAFT-Small
+    variant for real-time backward optical flow estimation.
+  - Farneback Polynomial-Expansion Optical Flow (Farneback, SCIA 2003):
+    Classical multi-scale quadratic polynomial dense flow estimator serving as
+    a fast, GPU-optional extrapolation baseline and HSV motion visualizer.
+  - YOLOv8 Single-Stage Object Detection (Ultralytics): Anchor-free real-time
+    detector combining CIoU box regression, Distribution Focal Loss (DFL), and
+    binary cross-entropy classification (`yolov8n`).
+  - CAV Teleoperation Latency Mitigation Surveys (Sensors 2024, 24(12):3957 —
+    "Network Latency in Teleoperation of Connected and Autonomous Vehicles: A
+    Review of Trends, Challenges, and Mitigation Strategies"): Motivates
+    predictive visual display evaluation, un-delayed actuation pathways, and
+    counterbalanced human-in-the-loop study protocols.
+  - Monocular Depth Estimation (Depth Anything V2, Yang et al., NeurIPS 2024):
+    Retained strictly as background literature for future calibrated proximity
+    and flood-depth estimation; the live GhostDriver bridge operates on RGB
+    observations only and does not run Depth Anything at runtime.
+
+================================================================================
+3. SYSTEM ARCHITECTURE & DISTRIBUTED TOPOLOGY
+================================================================================
+
+3.1 HYBRID TWO-NODE NETWORK & MEDIA ARCHITECTURE
+------------------------------------------------
+GhostDriver cleanly separates the signaling/control plane (Socket.IO v4 over
+HTTPS/WSS through Cloudflare Tunnel) from the high-bandwidth video media plane
+(WebRTC SRTP directly between peers or via an external TURN relay):
+
+  +------------------------------------------------------------------------+
+  |            NODE A: LOCAL OPERATOR WORKSTATION (macOS / Linux)          |
+  |                                                                        |
+  |  +----------------------------------+   +---------------------------+  |
+  |  |  React 19 Operator Dashboard     |   |  Node.js 22+ Express 4 &  |  |
+  |  |  (Vite 8 / Zustand 5 / Tailwind) |   |  Socket.IO 4 Backend Hub  |  |
+  |  |  http://localhost:5173 (dev)     |<->|  http://127.0.0.1:4000    |  |
+  |  |  (or single-process port 4000)   |   |                           |  |
+  |  |  - Composite WebRTC Video + HUD  |   |  - timingSafeEqual Auth   |  |
+  |  |  - 20 Hz W/A/S/D/R/Space Control |   |  - 1:1 Vehicle Ownership  |  |
+  |  |  - Research/Scenario/Trial UI    |   |  - 100 ms Watchdog Loop   |  |
+  |  |  - 1 Hz WebRTC Stats & Telemetry |   |  - ICE/TURN Distribution  |  |
+  |  +----------------+-----------------+   +-------------+-------------+  |
+  |                   ^                                   ^                |
+  |                   |                                   | localhost:4000 |
+  |                   |                                   v                |
+  |                   |                     +---------------------------+  |
+  |                   |                     |  Cloudflare Quick Tunnel  |  |
+  |                   |                     |  (cloudflared daemon)     |  |
+  |                   |                     |  https://*.trycloudflare  |  |
+  +-------------------+---------------------+-------------+----------------+
+                      |                                   |
+        WebRTC Media  | Direct P2P (UDP/TCP)              | Public HTTPS /
+        (SRTP Video)  | OR External STUN/TURN Relay       | WSS Signaling,
+                      |                                   | Telemetry &
+                      |                                   | Controls Only
+  +-------------------+---------------------+-------------+----------------+
+  |            NODE B: REMOTE GPU WORKSTATION (Windows / Linux)            |
+  |                   |                                   v                |
+  |  +----------------+-------------------------------------------------+  |
+  |  |  Python 3.10+ Unified CARLA Bridge (`carla-service/bridge.py`)   |  |
+  |  |  - `python-socketio` AsyncClient (TLS + certifi CA bundle)       |  |
+  |  |  - `aiortc` RTCPeerConnection + CameraTrack (bgr24 @ 90 kHz PTS) |  |
+  |  |  - `ControlState` local 750 ms monotonic watchdog                |  |
+  |  |  - `ComparisonPipeline` (90-frame / 128 MiB history, 0-800 ms)   |  |
+  |  |  - `Perception` (YOLOv8n road-user detection)                    |  |
+  |  |  - `PredictionView` (RAFT-Small / Farneback + warp_flow)         |  |
+  |  |  - `ResearchController` (RoutePlanner, Traffic Manager `set_path`|  |
+  |  |    TakeoverPolicy, ScenarioManager, async TrialRecorder)         |  |
+  |  +-----------------------------+------------------------------------+  |
+  |                                | Private localhost:2000 (CARLA RPC)    |
+  |                                | & localhost:8000 (Traffic Manager)    |
+  |                                v                                       |
+  |  +------------------------------------------------------------------+  |
+  |  |  CARLA Simulator (v0.9.15 or v0.9.16 — Asynchronous Rendered)    |  |
+  |  |  - Ego Vehicle (`vehicle.tesla.model3`, role `ghostdriver`)      |  |
+  |  |  - RGB Camera (`sensor.camera.rgb`, 640x360, 90 deg FOV, 30 Hz)  |  |
+  |  |  - Safety Sensors (Collision, Obstacle 12 m, Lane Invasion)      |  |
+  |  |  - Owned Background Traffic (30 cars, 5 bikes, 20 pedestrians)   |  |
+  |  |  - Owned Scenario Actors (Friction trigger box, roadblock props) |  |
+  |  +------------------------------------------------------------------+  |
+  +------------------------------------------------------------------------+
+
+Single-Machine Co-Location: Both nodes can also run together on a single Windows
+or Linux GPU machine using `BACKEND_URL=http://127.0.0.1:4000` without requiring
+Cloudflare Tunnel.
+
+3.2 OPERATIONAL NODE RESPONSIBILITIES
+-------------------------------------
+  - Node A (Local Operator Workstation):
+    * Zero Python, CARLA, PyTorch, or local GPU requirement.
+    * Hosts the React operator cockpit and authoritative Node/Express/Socket.IO
+      session broker (`127.0.0.1:4000`).
+    * Retains secrets strictly inside git-ignored `backend/.env`.
+    * Publishes only the local signaling port via `cloudflared`.
+
+  - Node B (Remote GPU Simulation Workstation):
+    * Runs CARLA v0.9.15 or v0.9.16 in rendered, asynchronous windowed mode.
+    * Runs a single Python bridge (`carla-service/bridge.py`) without any
+      redundant web server, MJPEG streamer, or alternate dashboard.
+    * Executes all CARLA RPCs, AI inference (CUDA GPU recommended; CPU fallback
+      supported), WebRTC encoding, local watchdog enforcement, and local trial
+      storage (`carla-service/recordings/`).
+
+3.3 END-TO-END SIGNALING, MEDIA & CONTROL LIFECYCLE
+---------------------------------------------------
+  1. Startup & Authentication:
+     Node A starts the backend (`npm run dev` or `npm start`) and `cloudflared`.
+     Node B authenticates over WSS with `auth: {role: "sender", token}`, fetches
+     shared STUN/TURN servers via `rtc:config`, and registers via `vehicle:join`
+     with `{name, mode: "carla", researchVersion: 1}`.
+  2. Simulator & Model Readiness:
+     Node B warms up YOLO and RAFT-Small, verifies exact CARLA client/server
+     version parity, spawns the ego vehicle (brakes latched), spawns ambient
+     traffic, attaches RGB + safety sensors, and advances `vehicle:status`
+     through `loading-models` -> `connecting-carla` -> `spawning-traffic` ->
+     `waiting-camera` -> `ready`.
+  3. Exclusive Operator Pairing:
+     The dashboard authenticates with `DASHBOARD_TOKEN` (stored strictly in
+     page memory), discovers senders via `vehicles:list`, and claims one vehicle
+     via `vehicle:connect`. The backend enforces 1:1 exclusivity and latches
+     brakes (`emergency: true`).
+  4. WebRTC Video Negotiation & Heartbeat:
+     The operator triggers `stream:request` (optionally `relayOnly: true`).
+     Backend mints a `sessionId`; `aiortc` emits `webrtc:offer` containing
+     gathered ICE candidates after `setLocalDescription`; browser applies the
+     offer, drains buffered ICE candidates, and emits `webrtc:answer`. Once
+     `framesDecoded` advances and `<video>.readyState >= 2`, the browser emits
+     `stream:ready` every 1,000 ms with live WebRTC statistics.
+  5. Closed-Loop Control, Supervision & Telemetry:
+     * Manual driving transmits 20 Hz volatile `control:direct` packets;
+       backend validates ownership, bounds, and monotonic `sequence`, emitting
+       `control:apply` with monotonic `commandId`.
+     * Autonomous driving receives 10 Hz `vehicle:supervise` heartbeats from
+       the backend solely while browser `stream:ready` frames remain fresh.
+     * Every 200 ms, the sender publishes `vehicle:telemetry`, sanitized and
+       relayed exclusively to the owning dashboard as `telemetry:update`.
+
+3.4 MULTI-THREADED SENDER CONCURRENCY & ISOLATION MODEL
+-------------------------------------------------------
+To guarantee that deep learning inference, CARLA RPC stalls, or trial disk I/O
+can never starve actuator braking, `bridge.py` isolates execution across five
+decoupled contexts:
+
+  +-----------------------+------------+--------------------------------------+
+  | Execution Context     | Cadence /  | Responsibility & Isolation Invariant |
+  |                       | Bounds     |                                      |
+  +-----------------------+------------+--------------------------------------+
+  | Main Asyncio Loop     | Event /    | Socket.IO networking, 5 Hz status &  |
+  | (`bridge.py`)         | 5 Hz /     | telemetry emission, `aiortc` peer &  |
+  |                       | 10 ms poll | `CameraTrack.recv()` (freshness <2s) |
+  +-----------------------+------------+--------------------------------------+
+  | `carla-controls`      | 20 Hz      | `research.tick()` / `controls.current|
+  | Thread                | (50 ms)    | ()`, 750 ms watchdog, CARLA actuator |
+  |                       |            | writes (manual/stopped only), snaps  |
+  +-----------------------+------------+--------------------------------------+
+  | `yolo-inference`      | Up to      | Always processes newest frame only   |
+  | Thread                | `--ai-fps` | (never queues stale frames); runs    |
+  |                       | (def 30Hz) | RAFT/Farneback + YOLO; epoch-checked |
+  +-----------------------+------------+--------------------------------------+
+  | `research-operations` | Bounded Q  | Serializes `research:apply` RPCs     |
+  | Thread                | (max 8)    | under captured safety generation     |
+  +-----------------------+------------+--------------------------------------+
+  | `trial-writer`        | Bounded Q  | Async JSONL write, unannotated MAE/  |
+  | Thread                | (2048 ev / | PSNR/SSIM (<=2 sets/s), `.npz` dump; |
+  |                       | 4 samples) | drops jobs rather than backpressuring|
+  +-----------------------+------------+--------------------------------------+
+
+3.5 COMPLETE REPOSITORY & MODULE ARCHITECTURE INVENTORY
+-------------------------------------------------------
+  Root & Automation (`/` & `scripts/`):
+  - `package.json`                     : Monorepo CLI scripts (`setup`, `dev`,
+                                         `configure`, `doctor`, `build`, `start`,
+                                         `package:sender`, `test`, `test:browser`)
+  - `scripts/configure.mjs`            : Generates distinct >=32-char tokens in
+                                         `backend/.env` with private permissions
+  - `scripts/doctor.mjs`               : Verifies Node >=22.12, dependencies,
+                                         `.env`, TURN presence, YOLO/RAFT SHA-256
+  - `scripts/dev.mjs`                  : Non-destructive dual-service launcher
+  - `scripts/package_sender.py`        : Packages credential-free `artifacts/
+                                         ghostdriver-sender.zip` (~9.3 MB)
+
+  Backend Signaling & Safety Hub (`backend/`):
+  - `backend/src/server.js`            : Express 4, Socket.IO 4 auth middleware,
+                                         CORS, `/api/health`, HTTP 405 guard
+  - `backend/src/config.js`            : Constant-time `sameToken`, STUN/TURN
+                                         regex validation, `ALLOW_DEMO` parser
+  - `backend/src/vehicle-hub.js`       : Registry, exclusive 1:1 ownership,
+                                         watchdogs, signaling, `research:command`
+  - `backend/src/research-protocol.js` : Strict validator for 8 research actions
+                                         and bounded telemetry sanitizers
+  - `backend/test/*.test.js`           : 16 Node integration & safety tests
+
+  Operator Dashboard (`frontend/`):
+  - `frontend/src/App.jsx`             : 3-column cockpit layout
+  - `frontend/src/store/vehicleStore.js`: Zustand 5 centralized reactive store
+  - `frontend/src/hooks/useConnection.js`: Token auth & vehicle discovery
+  - `frontend/src/hooks/useWebRTC.js`  : WebRTC lifecycle, ICE buffer, 1 Hz stats
+  - `frontend/src/hooks/useKeyboard.js`: 20 Hz W/A/S/D/R/Space + focus guards
+  - `frontend/src/hooks/useTelemetry.js`: Telemetry sync & 2 s `ping:measure`
+  - `frontend/src/utils/formatters.js` : Latency/FPS/compass/network formatting
+  - `frontend/src/components/video/VideoFeed.jsx`      : Video viewport & HUD
+  - `frontend/src/components/research/ResearchPanel.jsx`: Authority, route,
+                                         scenario, delay, policy & trial controls
+  - `frontend/src/components/telemetry/TelemetryPanel.jsx`: SVG speedometer,
+                                         scene/AI, research & network telemetry
+  - `frontend/src/components/connection/ConnectionControls.jsx`: Auth & pairing
+  - `frontend/src/components/controls/ControlStatus.jsx` & `KeyboardHelp.jsx`
+  - `frontend/src/components/layout/Header.jsx` & `StatusBar.jsx`
+  - `frontend/vehicle-sim.html` & `mockVehicle.js`: Opt-in synthetic canvas demo
+  - `frontend/tests/teleoperation.spec.js`: Playwright Chrome E2E suite
+
+  CARLA Service & Edge AI (`carla-service/`):
+  - `carla-service/bridge.py`          : Unified CARLA + WebRTC + AI sender
+  - `carla-service/carla_compat.py`    : CARLA 0.9.15/0.9.16 version gate
+  - `carla-service/control_state.py`   : Local 750 ms watchdog & mode latch
+  - `carla-service/perception.py`      : YOLOv8n inference & Farneback HSV view
+  - `carla-service/prediction.py`      : RAFT-Small, Farneback & `warp_flow()`
+  - `carla-service/comparison.py`      : `FrameHistory`, `ComparisonPipeline`,
+                                         unannotated `image_metrics()`
+  - `carla-service/research.py`        : `ResearchController`, sensors, TM tick
+  - `carla-service/routes.py`          : `RoutePlanner` (300 m lane waypoints)
+  - `carla-service/scenarios.py`       : `ScenarioManager` & owned hazard actors
+  - `carla-service/takeover.py`        : Debounced `TakeoverPolicy` engine
+  - `carla-service/traffic.py`         : `TrafficScene` (cars, bikes, walkers)
+  - `carla-service/recording.py`       : Bounded async `TrialRecorder`
+  - `carla-service/evaluate_trials.py` : Offline visual & task CLI evaluator
+  - `carla-service/benchmark_prediction.py`: Offline scale/cap sweep benchmark
+  - `carla-service/configure.py`       : Interactive GPU `.env` configurator
+  - `carla-service/check_setup.py`     : Model & CARLA compatibility checker
+  - `carla-service/scenario-configs/*.json`: 5 declarative scenario JSON files
+  - `carla-service/vendor/raft/`       : Vendored RAFT-Small PyTorch package
+  - `carla-service/ghostdriver/models/raft-small.pth`: RAFT-Small weights (3.8MB)
+  - `carla-service/ghostdriver/yolov8n_coco128-5/weights/best.pt`: YOLO (6.2MB)
+  - `carla-service/ghostdriver/integration.py`: Wrapper delegating to `bridge.py`
+  - `carla-service/ghostdriver/dataset/`: 821 offline CARLA weather images
+  - `carla-service/tests/test_*.py`    : 10 Python unit/integration test modules
+
+================================================================================
+4. SUBSYSTEM ENGINEERING DESIGN & IMPLEMENTATION
+================================================================================
+
+4.1 OPERATOR DASHBOARD (REACT 19 FRONTEND)
+------------------------------------------
+Implemented using React 19.2, Vite 8.1, Zustand 5.0, Tailwind CSS 3.4, and
+`socket.io-client` 4.8, the cockpit organizes controls into three panes:
+  - Left Sidebar (`w-56`): Houses `ConnectionControls` (in-memory token entry,
+    sender selection, stream start/stop, `TURN relay only` enforcement),
+    `ResearchPanel` (active when `researchVersion === 1`, exposing acknowledged
+    mode, Forward/Reverse selector, authority buttons, route/scenario config,
+    video experiment delay/method/view controls, takeover thresholds, and trial
+    recording), `ControlStatus`, and `KeyboardHelp`.
+  - Center Viewport (`VideoFeed`): Displays the live `<video>` element (`muted`,
+    `autoPlay`, `playsInline`, `object-contain`) overlaid with stream badges
+    (`LIVE CARLA VIDEO`, `CARLA RESEARCH VIDEO`, or `DEMO VIDEO`), comparison
+    panel headers, a high-contrast `TAKEOVER REQUESTED` alert banner showing
+    trigger reason and source, and HUD speed/compass/FPS/route indicators. Upon
+    first display of a new `triggerNs`, `ResearchPanel` emits `research:notice`
+    so the sender logs round-trip notification receipt time.
+  - Right Sidebar (`TelemetryPanel`): Renders an SVG arc `SpeedGauge` (0–120
+    km/h; green <40, amber <80, red >=80), `Scene and perception` (separating
+    map-wide spawned traffic from in-frame YOLO detections), `Research
+    telemetry` (mode, stop latch, route progress, injected delay, horizon,
+    prediction compute time, total processing time, explicit `"Camera-to-display
+    delay: not measured"` label, recording ID & dropped count), a 2x3 WebRTC/
+    network metrics grid, and real-time Throttle/Brake/Steer bar readouts.
+  - Opt-In Synthetic Demo (`vehicle-sim.html`, `mockVehicle.js`): Disabled by
+    default (`ALLOW_DEMO=false`). When explicitly enabled for local testing, it
+    authenticates with `SENDER_TOKEN` and renders a labeled `DEMO VIDEO` canvas
+    stream; production CARLA workflows never silently fall back to synthetic
+    imagery.
+
+4.2 SIGNALING, AUTHENTICATION & WATCHDOG HUB (NODE.JS BACKEND)
+--------------------------------------------------------------
+Implemented in `backend/src/` as a zero-database in-memory broker:
+  - Security Hardening (`config.js`, `server.js`):
+    * Enforces distinct `DASHBOARD_TOKEN` and `SENDER_TOKEN` (each >= 32 chars).
+    * Authenticates Socket.IO `handshake.auth = {role, token}` via constant-time
+      `crypto.timingSafeEqual` (1,024-byte ceiling), preventing timing attacks.
+    * Rejects query-string tokens, enforces CORS allowlists, caps Socket.IO
+      payloads (`maxHttpBufferSize: 100000`), validates `stun:` and `turn:/turns:`
+      URIs via regex, exposes minimal `GET /api/health -> {success: true}`, and
+      returns HTTP 405 on legacy `POST /api/control/:action`.
+  - Arbitration & Watchdog Loop (`vehicle-hub.js`):
+    * Enforces 1:1 vehicle ownership and executes a 100 ms housekeeping timer
+      managing `providerTimeout = 6,000 ms`, `commandTimeout = 750 ms`,
+      `frameTimeout = 5,000 ms`, and WebRTC negotiation expiry `45,000 ms`.
+    * Emits `vehicle:supervise` at 10 Hz solely while an owned video session
+      receives fresh browser `stream:ready` heartbeats.
+    * Serializes `research:command` operations (`pendingResearch` mutex, 8,000
+      ms timeout) validated by `research-protocol.js`, rejecting stale or
+      mismatched replies whenever `owner`, `safetyEpoch`, `commandId`, or
+      `senderGeneration` diverges.
+
+4.3 SOCKET.IO V4 & WEBRTC PROTOCOL CONTRACT
+-------------------------------------------
+  +------------------------------+------------------+-------------------------+
+  | Socket.IO Event              | Direction        | Contract & Key Payload  |
+  +------------------------------+------------------+-------------------------+
+  | `rtc:config`                 | Client -> Server | Returns `{iceServers,   |
+  |                              | (Ack)            | allowDemo}` post-auth   |
+  +------------------------------+------------------+-------------------------+
+  | `vehicle:join`               | Sender -> Server | `{name, mode,           |
+  |                              | (Ack)            | researchVersion}`       |
+  +------------------------------+------------------+-------------------------+
+  | `vehicles:list` / `request`  | Server <-> Dash  | Vehicle directory with  |
+  |                              |                  | `busy`, `ready`, `phase`|
+  +------------------------------+------------------+-------------------------+
+  | `vehicle:connect` /          | Dash -> Server   | Acquire / release 1:1   |
+  | `vehicle:disconnect`         | (Ack)            | exclusive ownership     |
+  +------------------------------+------------------+-------------------------+
+  | `vehicle:status`             | Sender -> Server | 5 Hz `{ready, phase,    |
+  |                              |                  | controlsStopped}`       |
+  +------------------------------+------------------+-------------------------+
+  | `vehicle:registration-       | Server -> Sender | Re-register & reset seq |
+  |  required`                   |                  | after provider timeout  |
+  +------------------------------+------------------+-------------------------+
+  | `control:direct`             | Dash -> Server   | 20 Hz volatile `{seq,   |
+  |                              |                  | throttle,brake,steer}`  |
+  +------------------------------+------------------+-------------------------+
+  | `control:apply`              | Server -> Sender | `{commandId, throttle,  |
+  |                              |                  | brake,steer,emergency}` |
+  +------------------------------+------------------+-------------------------+
+  | `control:emergency` /        | Dash -> Server   | Latch full brake /      |
+  | `control:resume`             | (Ack)            | explicit manual resume  |
+  +------------------------------+------------------+-------------------------+
+  | `vehicle:supervise`          | Server -> Sender | 10 Hz supervision pulse |
+  +------------------------------+------------------+-------------------------+
+  | `vehicle:telemetry` ->       | Sender -> Server | 5 Hz kinematics, gear,  |
+  | `telemetry:update`           | -> Owner Dash    | AI, traffic & research  |
+  +------------------------------+------------------+-------------------------+
+  | `stream:request`/`stop`/     | Dash <-> Server  | Session lifecycle &     |
+  | `starting`/`start`/`ready`/  | <-> Sender       | 1 Hz decoded-frame      |
+  | `error`/`stopped`            |                  | heartbeats              |
+  +------------------------------+------------------+-------------------------+
+  | `webrtc:offer`/`answer`/     | Sender <-> Server| Session-scoped SDP &    |
+  | `webrtc:ice-candidate`       | <-> Owner Dash   | buffered ICE candidates |
+  +------------------------------+------------------+-------------------------+
+  | `research:command` ->        | Dash -> Server   | 8 validated actions:    |
+  | `research:apply` ->          | -> Sender -> Dash| mode,direction,video,   |
+  | `research:state`             |                  | route,scenario,policy,  |
+  |                              |                  | buffer,trial            |
+  +------------------------------+------------------+-------------------------+
+  | `research:notice`            | Dash -> Sender   | Takeover banner receipt |
+  +------------------------------+------------------+-------------------------+
+  | `ping:measure`               | Dash -> Server   | 0.5 Hz monotonic RTT    |
+  +------------------------------+------------------+-------------------------+
+
+  Recognized Sender Phases: `starting`, `loading-models`, `connecting-carla`,
+  `spawning-traffic`, `waiting-camera`, `buffering-video`, `camera-unavailable`,
+  `error`, `ready`.
+
+4.4 MULTI-DOMAIN CLOCK SEPARATION POLICY
+----------------------------------------
+GhostDriver enforces strict clock hygiene across four distinct time domains
+that are NEVER subtracted across unsynchronized hosts:
+  1. `serverTimestamp` / `receivedAt` : Backend Unix epoch milliseconds.
+  2. `simulationTimestamp`            : CARLA world elapsed simulation seconds.
+  3. `senderMonotonicNs`              : Sender OS monotonic nanoseconds
+                                        (common authoritative clock for all
+                                        trial event intervals and takeovers).
+  4. `browserTimestamp`               : Operator browser Unix milliseconds
+                                        (recorded separately for telemetry).
+
+4.5 CARLA BRIDGE, BACKGROUND TRAFFIC & RELEASE COMPATIBILITY
+------------------------------------------------------------
+  - Strict Version Policy (`carla_compat.py`): Requires `client_version ==
+    server_version`; research mode restricts valid releases to matching
+    `0.9.15` or `0.9.16`, where `VehicleControl.reverse`, autopilot, and
+    Traffic Manager `set_path` signatures are verified compatible.
+  - World & Camera Setup (`bridge.py`): Rejects `synchronous_mode=True` and
+    `no_rendering_mode=True`. Spawns `vehicle.tesla.model3` (`role_name=
+    'ghostdriver'`) with `brake=1.0` and attaches `sensor.camera.rgb` at
+    `(x=2.0 m, y=0.0 m, z=1.5 m)` with `640x360`, `fov=90 deg`, `sensor_tick=
+    1/30 s`. WebRTC `CameraTrack` encodes `bgr24` frames with RTP timestamps:
+
+        PTS = floor( (tau_mono - tau_start) * 90000 ),    time_base = 1 / 90000
+
+  - Owned Ambient Traffic (`traffic.py`): Spawns seeded background actors
+    (default 30 four-wheel cars, 5 bicycles [`crossbike`, `century`, `omafiets`],
+    20 invincible pedestrians at 1.4 m/s via `controller.ai.walker`) prioritized
+    at 25 m, 45 m, and 65 m lane waypoints ahead of ego plus nearest map spawn
+    points >= 12 m from ego. `TrafficScene.close()` destroys strictly bridge-
+    owned handles.
+  - TLS Hardening: Remote `BACKEND_URL` must use `https://` without embedded
+    credentials/paths/queries; `aiohttp` augments the OS SSL context with
+    `certifi.where()` while keeping full TLS certificate and hostname checks.
+
+================================================================================
+5. MATHEMATICAL FOUNDATIONS, EDGE AI PERCEPTION & PREDICTIVE EXTRAPOLATION
+================================================================================
+
+5.1 ZERO-LEAKAGE DELAYED-FRAME SELECTION & TEMPORAL ALIGNMENT MODEL
+-------------------------------------------------------------------
+In research mode (`comparison.py`), incoming CARLA camera observations are
+stored in a thread-safe bounded ring buffer `FrameHistory`:
+
+  - Capacity Constraints:
+        |H| <= 90 frames     AND     sum_{k in H} bytes(k) <= 128 MiB
+
+  - Epoch Reset Invariant:
+    For each incoming observation `(t_new, f_new, I_new, tau_new)`, if
+    `t_new <= t_last` (timestamp rollback) or `t_new - t_last > 1.0 s` (long
+    frame dropout), or upon configuration change / explicit buffer clear, the
+    buffer flushes and increments `epoch <- epoch + 1`.
+
+  - Cutoff Selection for Injected Delay `D in {0, 100, 200, 500, 800}` ms:
+    Let `r = H[-1] = (t_r, f_r, I_r, tau_r)` denote the newest observation.
+    Define cutoff `t_cut = t_r - D / 1000`. The delayed observation index is:
+
+        i* = max { i in [0, |H|-1] : t_i <= t_cut + 10^-9 }
+
+    yielding the causal triplet:
+        d = H[i*]        (delayed observation at simulation time t_d)
+        p = H[i* - 1]    (strictly earlier observation at t_p < t_d, if i* > 0)
+        r = H[-1]        (newest sender reference at t_r)
+
+  - Exact Temporal Quantities (Measured, Never Assumed from Nominal FPS):
+        H_ms    = max(0, (t_r - t_d) * 1000)         [Actual horizon, ms]
+        Delta_t = t_d - t_p                          [Motion pair interval, s]
+        intervalMs = Delta_t * 1000                  [Pair interval, ms]
+
+  - Strict Zero-Leakage Invariant:
+        Optical Flow Input  = (I_p, I_d)     [NEVER includes I_r]
+        YOLO Detector Input = I_d            [NEVER includes I_r]
+        Ground Truth Only   = I_r            [Display reference / scoring only]
+
+  - Freshness & Race-Condition Gate (`is_current`):
+    A processed frame is published to WebRTC if and only if:
+        (revision == pipeline.revision)
+        AND (epoch == history.epoch)
+        AND (tau_now - tau_r < 2.0 s)
+
+5.2 ROAD-USER OBJECT DETECTION (YOLOv8n LOSS, TRAINING & AREA ADVISORY)
+-----------------------------------------------------------------------
+  - Checkpoint & Integrity (`perception.py`):
+    `carla-service/ghostdriver/yolov8n_coco128-5/weights/best.pt` (6.2 MB),
+    SHA-256: `82441f63220c007b654f201cb55037181e359e85b0bfe6b5ccd55daf0971279e`.
+    `check_checkpoint()` rejects Git LFS pointer headers (`version https://
+    git-lfs...`), and `__init__` executes a 640x360 warmup pass before
+    reporting readiness.
+
+  - Training Objective & Hyperparameters (`args.yaml`, `results.csv`):
+    Fine-tuned from `yolov8n.pt` on `coco128.yaml` for 50 epochs (`imgsz=640`,
+    `batch=8`, AMP enabled, `iou=0.7`, `lr0=0.01`, `lrf=0.01`, momentum
+    `0.937`, weight decay `0.0005`), optimizing the composite multi-task loss:
+
+        L_total = 7.5 * L_CIoU(box) + 0.5 * L_BCE(cls) + 1.5 * L_DFL(dist)
+
+    Validation progression across the 50-epoch run (155.5 s on CUDA device 0):
+      Epoch  1: Precision = 0.656, Recall = 0.543, mAP50 = 0.626, mAP50-95 = 0.464
+      Epoch 49: Precision = 0.821, Recall = 0.748, mAP50 = 0.828, mAP50-95 = 0.642
+      Epoch 50: Precision = 0.795, Recall = 0.758, mAP50 = 0.828, mAP50-95 = 0.643
+
+  - Runtime Class Filtering & Bounding-Box Area Advisory:
+    From the 80 COCO classes, detections with confidence `c >= 0.4` are filtered
+    to `C_road = {car, truck, bus, person, bicycle, motorcycle}`. For each
+    retained box `b = (x_1, y_1, x_2, y_2)`:
+
+        A_frac(b) = ( (x_2 - x_1) * (y_2 - y_1) ) / (W * H)
+
+        LargeObject(b) = 1  if A_frac(b) > 0.05  else 0
+        AdvisoryFlag   = OR_{b} LargeObject(b)
+
+    Boxes exceeding 5% image area highlight in orange-red `(0, 80, 255)` with an
+    advisory HUD notice; this heuristic is NEVER a calibrated metric distance
+    estimate or automatic brake trigger.
+
+5.3 NEURAL OPTICAL FLOW ESTIMATION (VENDORED RAFT-SMALL FORMULATION)
+--------------------------------------------------------------------
+GhostDriver vendors RAFT-Small (`carla-service/vendor/raft/`) with binary
+weights `raft-small.pth` (3.8 MB, SHA-256:
+`c7d41b9cc88442bb8aa911dbb33086dac55a226394b142937ff22d5578717332`).
+
+  Step 1 — Resolution Normalization & Lower-Bound Safety (`RaftFlow.__call__`):
+    Given native BGR frames `(I_p, I_d)` of size `(H, W)`:
+
+        alpha = min(1.0, 320 / W)
+        W' = max(128, round(W * alpha))
+        H' = max(128, round(H * alpha))
+
+    Enforcing `min(W', H') >= 128` guarantees that at the coarsest 4-level
+    pyramid scale (`stride = 8 * 2^3 = 64`), the spatial grid holds at least
+    `128 / 64 = 2` cells per axis, preventing division-by-zero singularities
+    during normalized bilinear sampling. Images convert BGR -> RGB, pad via
+    `InputPadder` to multiples of 8, and normalize to `[-1, 1]`:
+
+        I_1 = 2 * (I_d' / 255.0) - 1.0      (first argument: current/delayed)
+        I_2 = 2 * (I_p' / 255.0) - 1.0      (second argument: previous)
+
+    Passing `(I_d', I_p')` computes backward optical flow `F_bwd: I_d -> I_p`.
+
+  Step 2 — Feature & Context Encoding (`SmallEncoder`, 1/8 Spatial Resolution):
+        F_1 = fnet(I_1),   F_2 = fnet(I_2)   in R^(128 x H'/8 x W'/8)  (InstNorm)
+        [c_h, c_i] = split(cnet(I_1), [96, 64])
+        h_0   = tanh(c_h)                     in R^(96 x H'/8 x W'/8)
+        c_inp = ReLU(c_i)                     in R^(64 x H'/8 x W'/8)
+
+  Step 3 — 4D All-Pairs Scaled Correlation Volume (`CorrBlock.corr`):
+    Every feature vector at `(i, j)` in `F_1` correlates against every location
+    `(k, l)` in `F_2` with `1 / sqrt(C_f)` variance scaling (`C_f = 128`):
+
+                                   128
+                                   ---
+                       1           \
+        C(i,j,k,l) = -------  *    /    F_1(c, i, j) * F_2(c, k, l)
+                     sqrt(128)     ---
+                                   c=1
+
+  Step 4 — 4-Level Multi-Scale Correlation Pyramid & Local Lookup:
+    Four pyramid tiers (`L = 4`, lookup radius `r = 3`) are formed by repeated
+    2x2 average pooling over the last two spatial dimensions `(k, l)`:
+
+        C^0 = C
+        C^l = AvgPool2D_{2x2, stride=2}( C^(l-1) ),     l in {1, 2, 3}
+
+    Given current coordinate estimate `x_1^(k)` at iteration `k`, the lookup
+    operator `L_C(x_1^(k))` samples a `(2r+1) x (2r+1) = 7 x 7` local grid
+    `N_r = { (dx, dy) in Z^2 : -3 <= dx, dy <= 3 }` bilinearly at each level:
+
+        SampleCoords^l(i, j, dx, dy) = x_1^(k)(i, j) / 2^l + (dx, dy)
+
+    Concatenating all 4 levels yields `4 * 7 * 7 = 196` correlation channels.
+
+  Step 5 — Iterative ConvGRU Flow Refinement (`SmallUpdateBlock`, default K=9):
+    Initialize base coordinate grid `x_0`, `x_1^(0) = x_0`, and `f^(0) = 0`.
+    For `k = 0, 1, ..., K - 1` (configurable `1 <= K <= 32`):
+
+        f^(k)    = x_1^(k) - x_0
+        corr_k   = L_C( detach(x_1^(k)) )             in R^(196 x H'/8 x W'/8)
+        m_k      = SmallMotionEncoder(f^(k), corr_k)  in R^(82  x H'/8 x W'/8)
+        u_k      = concat(c_inp, m_k)                 in R^(146 x H'/8 x W'/8)
+
+      ConvGRU Gate Equations (3x3 Convolutions, hidden_dim = 96):
+        z_k      = sigmoid( Conv3x3_z( [h_k, u_k] ) )
+        r_k      = sigmoid( Conv3x3_r( [h_k, u_k] ) )
+        q_k      = tanh(    Conv3x3_q( [r_k * h_k, u_k] ) )
+        h_(k+1)  = (1 - z_k) * h_k + z_k * q_k
+
+      Residual Flow Update (`FlowHead`: Conv3x3(96->128) -> ReLU -> Conv3x3(128->2)):
+        Delta_f^(k) = FlowHead(h_(k+1))
+        x_1^(k+1)   = x_1^(k) + Delta_f^(k)
+
+  Step 6 — 8x Upsampling & Native-Dimension Rescaling:
+    Because `SmallUpdateBlock` returns `up_mask = None`, RAFT-Small upsamples
+    the final 1/8-scale flow `f^(K) = x_1^(K) - x_0` via 8x bilinear
+    interpolation (`upflow8`, multiplying vectors by 8), unpads to `(H', W')`,
+    resizes to native `(H, W)`, and rescales vector magnitudes to full-frame
+    pixel units:
+
+        u_bwd(x, y) = u_resized(x, y) * (W / W')
+        v_bwd(x, y) = v_resized(x, y) * (H / H')
+
+5.4 CLASSICAL OPTICAL FLOW BASELINE (FARNEBACK POLYNOMIAL EXPANSION)
+--------------------------------------------------------------------
+When `--prediction farneback` or `--optical-flow` is selected, GhostDriver uses
+OpenCV's Gunnar Farneback dense optical flow on 8-bit grayscale inputs
+(`pyr_scale=0.5`, `levels=3`, `winsize=15`, `iterations=3`, `poly_n=5`,
+`poly_sigma=1.2`):
+
+  - Local Quadratic Polynomial Approximation:
+    Each pixel neighborhood is modeled by a quadratic polynomial:
+
+        f_1(x) ~ x^T A_1 x + b_1^T x + c_1
+
+    Under local displacement `d`, the shifted signal satisfies:
+
+        f_2(x) = f_1(x - d)
+               = x^T A_1 x + (b_1 - 2 A_1 d)^T x + (d^T A_1 d - b_1^T d + c_1)
+
+    Matching linear terms (`b_2 = b_1 - 2 A_1 d`) across an averaged symmetric
+    matrix `A(x) = 0.5 * (A_1(x) + A_2(x))` and `Delta_b(x) = -0.5 * (b_2(x) -
+    b_1(x))` yields the weighted least-squares neighborhood solution:
+
+        d(x) = ( sum_{dx} w(dx) A(x+dx)^T A(x+dx) )^(-1)
+               * ( sum_{dx} w(dx) A(x+dx)^T Delta_b(x+dx) )
+
+    Invoking `calcOpticalFlowFarneback(gray_curr, gray_prev)` directly produces
+    backward flow `F_bwd: I_d -> I_p` compatible with `warp_flow()`.
+
+  - Legacy HSV Motion Color Encoding (`--optical-flow` in `perception.py`):
+    Converting forward flow `(u, v)` to polar coordinates `M = sqrt(u^2 + v^2)`
+    and `theta = atan2(v, u) in [0, 2*pi)`:
+
+        H_hsv = theta * (90 / pi)          [OpenCV Hue in [0, 180)]
+        S_hsv = 255                        [Full saturation]
+        V_hsv = clip(20 * M, 0, 255)       [Magnitude scaled to luminance]
+
+5.5 TEMPORAL MOTION EXTRAPOLATION & BOUNDED BACKWARD WARPING (`warp_flow`)
+--------------------------------------------------------------------------
+Both live predictive display and offline parameter replay share the identical
+validated extrapolation kernel `warp_flow()` (`carla-service/prediction.py`).
+
+  Domain Preconditions:
+    - Pair interval  : 0 < Delta_t <= 1.0 s
+    - Target horizon : 0 <= H_ms <= 2000 ms
+    - Motion scale   : s >= 0, finite (default s = 0.7)
+    - Radial cap     : d_max > 0 or None (default d_max = 80.0 px)
+    - Flow tensor    : finite values with shape (H, W, 2)
+
+  Physical Derivation of the Backward-to-Forward Sign Convention:
+    Let `F_bwd(x, y) = (u_bwd, v_bwd)` map pixel `(x, y)` at time `t_d` back to
+    its origin in the earlier frame at time `t_p = t_d - Delta_t`:
+
+        p_prev = (x, y) + F_bwd(x, y)
+
+    Consequently, the instantaneous image-plane forward velocity over `Delta_t`
+    is the negative of the backward displacement rate:
+
+        v_fwd(x, y) = ( (x, y) - p_prev ) / Delta_t = - F_bwd(x, y) / Delta_t
+
+    To synthesize a future frame `I_hat` at target time `t_target = t_d + H_s`
+    (where `H_s = H_ms / 1000`) via backward warping (which avoids forward-
+    splatting holes), every output pixel `(x, y)` at `t_target` samples the
+    source coordinate in `I_d` from which it traveled under constant velocity:
+
+        p_src(x, y) = (x, y) - v_fwd(x, y) * H_s
+                    = (x, y) + F_bwd(x, y) * ( H_ms / (1000 * Delta_t) )
+
+  Step 1 — Damped Temporal Scaling:
+    Applying empirical velocity damping `s = motion_scale` (default `0.7`) to
+    curb linear extrapolation overshoot during rapid steering or braking:
+
+                                      H_ms
+        Delta_raw(x, y) = F_bwd(x,y) * -------------- * s
+                                      1000 * Delta_t
+
+  Step 2 — Direction-Preserving Radial Clamping:
+    Compute per-pixel L2 displacement norm and apply smooth radial capping at
+    `d_max` (default 80.0 px) with `eps = 10^-6` numerical stability floor:
+
+        ||Delta_raw(x,y)||_2 = sqrt( Delta_raw_x(x,y)^2 + Delta_raw_y(x,y)^2 )
+
+                                     d_max
+        gamma(x, y) = min( 1.0,  ------------------------------ )
+                                 max(||Delta_raw(x,y)||_2, 10^-6)
+
+        Delta_cap(x, y) = gamma(x, y) * Delta_raw(x, y)
+
+    Properties:
+      * If `||Delta_raw||_2 <= d_max`, then `gamma = 1.0` (exact linear warp).
+      * If `||Delta_raw||_2 >  d_max`, then `||Delta_cap||_2 = d_max` while
+        preserving exact motion direction `atan2(Delta_cap_y, Delta_cap_x)`.
+
+    The fraction of capped pixels is tracked for diagnostic auditing:
+
+                           1      H-1   W-1
+        rho_cap =        ----- *  sum   sum   1[ ||Delta_raw(x,y)||_2 > d_max ]
+                         H * W    y=0   x=0
+
+  Step 3 — Bilinear Remap Synthesis:
+    Using cached floating-point sampling grids `(G_x, G_y)` (`@lru_cache`):
+
+        X_map(x, y) = G_x(x, y) + Delta_cap_x(x, y)
+        Y_map(x, y) = G_y(x, y) + Delta_cap_y(x, y)
+
+        I_hat(x, y) = cv2.remap( I_d, X_map, Y_map,
+                                 interpolation = INTER_LINEAR,
+                                 borderMode    = BORDER_REPLICATE )
+
+    Edge Case: When `H_ms == 0` (0 ms injected delay), `I_hat = copy(I_d)`
+    directly with zero flow inference overhead.
+
+5.6 TIME-ALIGNED COMPARISON MODES & OFFLINE WEATHER DATASET
+-----------------------------------------------------------
+  Display Modes (`ComparisonPipeline` — single composite WebRTC video track):
+    - `compare`   : Side-by-side Delayed (with YOLO boxes) + Predicted view
+                    (+ optional 3rd Vehicle Reference panel).
+    - `delayed`   : Delayed baseline only; skips unused YOLO and optical flow.
+    - `predicted` : Predicted estimate only; skips unused YOLO; refuses driving
+                    authorization if flow prediction is buffering/unavailable.
+    - `reference` : Newest frame at sender (explicitly labeled as still subject
+                    to WebRTC encoding, network, and display delay).
+
+  Offline Weather Dataset (`carla-service/ghostdriver/dataset/`, never loaded
+  by the live bridge): 821 RGB frames (1280x720, 90 deg FOV) collected via
+  `collect_data.py` across `clear_traffic` (179), `heavy_rain` (151),
+  `dust_sunset` (130), `night_rain` (125), `fog_night` (120), and `storm` (116).
+
+================================================================================
+6. VEHICLE KINEMATICS, ROUTE GEOMETRY, SUPERVISED AUTONOMY & TAKEOVER POLICY
+================================================================================
+
+6.1 FIVE-STATE DRIVING AUTHORITY FINITE STATE MACHINE
+-----------------------------------------------------
+Authority transitions are verified end-to-end across `vehicle-hub.js`,
+`control_state.py`, and `research.py`:
+
+                       +---------------------------+
+                       |          STOPPED          |  <-- Join, connect, config
+                       |   (Full Brake Latched)    |      reset, route complete,
+                       +----+-----------------+----+      or watchdog timeout
+                            |                 |
+             Explicit       |                 | Explicit "Start Autonomous"
+          "Take Manual"     |                 | (Forward, v <= 1 km/h, fresh
+          (Fresh Video)     v                 v  video + supervision, healthy
+  +--------------------------+              +---+-------------------------+
+  |          MANUAL          |              |         AUTONOMOUS          |
+  | 20 Hz W/A/S/D Controls   |              | CARLA Traffic Manager       |
+  | (Forward or Reverse)     |              | `set_path` Lane Following   |
+  | Manual Loop Active       |              | Manual Actuation Suspended  |
+  +-----------+--------------+              +---+-------------------+-----+
+              ^                                 |                   |
+              |   Explicit "Take Manual"        | Takeover Policy   | Space /
+              |   (Acknowledges Takeover)       | Trigger (Sensor / | E-Stop
+              |                                 | Scripted / State) | Button
+              |     +---------------------------+                   |
+              +-----+     TAKEOVER_REQUESTED    |                   v
+                    |   (Autopilot Disabled,    |      +------------------------+
+                    |    Full Brake Latched)    |      |     EMERGENCY_STOP     |
+                    +---------------------------+      | (Autopilot Disabled,   |
+                                                       |  Full Brake Latched)   |
+                                                       +------------------------+
+  (Global safety transition from any active mode: Space / E-Stop -> EMERGENCY_STOP;
+   Disconnect / Camera Loss / Frame Timeout / Watchdog -> STOPPED, brake = 1.0.)
+
+6.2 BIDIRECTIONAL CONTROL MAPPING & LOW-SPEED DIRECTION GATING
+--------------------------------------------------------------
+  - Operator 20 Hz Keyboard Control Law (`useKeyboard.js`):
+    Let `E = streamActive AND windowFocused AND document.hasFocus() AND
+    (NOT document.hidden)`. At 20 Hz (50 ms timer), emitted via
+    `socket.volatile.emit('control:direct', ...)`:
+
+        throttle = 0.5 * 1[ E AND key(W) AND NOT key(S) ]      in [0, 1]
+        brake    = 1.0 * 1[ (NOT E) OR key(S) ]                in [0, 1]
+        steer    = 0.5 * ( 1[key(D)] - 1[key(A)] ) * 1[E]      in [-1, 1]
+
+    Backend additionally enforces brake priority: if `brake > 0`, forced
+    `throttle = 0`. In `STOPPED`, `TAKEOVER_REQUESTED`, or `EMERGENCY_STOP`,
+    sender overrides actuator output to `(throttle=0.0, brake=1.0, steer=0.0)`.
+
+  - Low-Speed Reverse Switching Gate (`R` key or Direction dropdown):
+    Direction change (`forward <-> reverse`) is permitted ONLY when BOTH:
+      (a) Backend fresh telemetry (`now - receivedAt <= 1500 ms`):
+            |v_reported| <= v_dir_limit    (default v_dir_limit = 1.0 km/h)
+      (b) Sender live CARLA velocity:
+            v_kmh <= v_dir_limit           (configurable in (0, 5.0] km/h)
+    Changes latch braking, clear held keys, set CARLA `VehicleControl.reverse`,
+    and reflect actual simulator transmission gear (`vehicle.get_control().gear`).
+
+6.3 KINEMATIC TELEMETRY, ROUTE PLANNING & TRAFFIC MANAGER CONTROL
+-----------------------------------------------------------------
+  - 3D Ego Speed & Compass Heading (`bridge.py`, `research.py`, `formatters.js`):
+        v_kmh       = 3.6 * sqrt( v_x^2 + v_y^2 + v_z^2 )     [km/h]
+        heading_deg = yaw mod 360                              [0, 360) deg
+        octant      = DIRS[ round(heading_deg / 45) mod 8 ]
+                      where DIRS = [N, NE, E, SE, S, SW, W, NW]
+
+  - Bounded Lane-Following Route Planner (`routes.py`):
+    Generates up to `floor(300 / 4) = 75` sequential lane waypoints spaced at
+    `4.0 m` (`length ~ 300 m`) from the ego's current lane. At road junctions,
+    signed turn angle `Delta_yaw` between current waypoint yaw `psi_0` and
+    candidate yaw `psi_c` is computed cleanly across the +/-180 deg seam:
+
+        Delta_yaw(psi_c, psi_0) = ((psi_c - psi_0 + 180) mod 360) - 180
+
+    In CARLA/Unreal coordinates (positive yaw = right turn), candidate ranking
+    minimizes objective `J(c)`:
+        straight : J(c) = |Delta_yaw(c)|
+        left     : J(c) = +Delta_yaw(c)
+        right    : J(c) = -Delta_yaw(c)
+
+    Cycle keys `(road_id, section_id, lane_id, round(s / 2))` prevent loops.
+    During execution, `observe(p_ego)` searches only the local forward window
+    `W = [max(0, i_prev - 2), min(N, i_prev + 15))` so crossing roads cannot
+    cause discontinuous progress jumps:
+
+        dist(p, q) = sqrt( (p_x - q_x)^2 + (p_y - q_y)^2 + (p_z - q_z)^2 )
+        i_near     = argmin_{i in W} dist(p_ego, P_i)
+        i_curr     = max(i_prev, i_near)
+        Progress   = sum_{k=0}^{i_curr - 1} dist(P_k, P_{k+1})        [m]
+        Deviation  = dist(p_ego, P_{i_near})                          [m]
+        Finished   = (dist(p_ego, P_{N-1}) < 4.0) AND (i_curr >= N - 3)
+
+  - Traffic Manager Configuration (`research.py`):
+    When `AUTONOMOUS` activates: `tm.set_synchronous_mode(False)`,
+    `vehicle.set_autopilot(True, 8000)`, `tm.set_path(vehicle, route.points)`,
+    `tm.auto_lane_change(vehicle, False)`, `tm.vehicle_percentage_speed_
+    difference(vehicle, 60)` (40% of road speed limit for safe supervision),
+    and `tm.distance_to_leading_vehicle(vehicle, 5.0)`.
+
+6.4 EGO SAFETY SENSORS & FORMAL DEBOUNCED MULTI-SOURCE TAKEOVER POLICY
+----------------------------------------------------------------------
+Three safety sensors attach to the ego vehicle (`research.py`):
+  1. `sensor.other.collision`     : Latches `collision = True` on impact.
+  2. `sensor.other.lane_invasion` : Logs crossed lane markings for scoring.
+  3. `sensor.other.obstacle`      : `distance=12 m`, `hit_radius=0.5 m`,
+                                    `only_dynamics=false`, `sensor_tick=0.2 s`
+                                    (`blocked = (tau_now - tau_obs < 0.7 s)`).
+
+Debounced Hold Operator `Held(cond, T_hold)`:
+  Tracks monotonic onset time `tau_0` when `cond` becomes true (resetting
+  immediately if `cond` clears), firing iff `tau_now - tau_0 >= T_hold`.
+
+Priority-Ordered Takeover Evaluation (`takeover.py`, executed at 20 Hz):
+  +---+-----------------------------------+-----------------+--------+---------+
+  | # | Formal Trigger Predicate          | Source Tag      | Default| Bounds  |
+  +---+-----------------------------------+-----------------+--------+---------+
+  | 1 | collision == True                 | sensor          | 0 s    | Fixed   |
+  | 2 | exists s in sensors: NOT s.alive  | sensor          | 0 s    | Fixed   |
+  | 3 | Held(precip >= theta_w, 1.0 s)    | scripted        | 80 %   | 1..100  |
+  | 4 | d_hazard != None AND d_h <= d_thr | scripted        | 12.0 m | 3..50   |
+  | 5 | Held(Dev > d_dev, T_dev)          | simulator-state | 5m, 2s | 1..30m, |
+  |   |                                   |                 |        | .5..30s |
+  | 6 | Held(blocked AND NOT red, T_blk)  | sensor          | 2.0 s  | .5..30s |
+  | 7 | v_kmh < 1.0 AND NOT red AND       | simulator-state | 12.0 s | 3..120s |
+  |   | (tau_now - tau_progress >= T_stl) |                 |        |         |
+  +---+-----------------------------------+-----------------+--------+---------+
+  (Note: `tau_progress` resets whenever `at_red_light` [Red/Yellow] is true or
+   route `Progress` advances by `> 1.0 m`.)
+
+Autonomy Re-Entry Preconditions:
+  Returning to `AUTONOMOUS` requires ALL seven invariants simultaneously:
+  (1) No unacknowledged pending takeover, (2) `v_kmh <= v_dir_limit`, (3)
+  `direction == 'forward'`, (4) `tau_now - tau_supervise <= 0.75 s`, (5) all
+  safety sensors alive, (6) `tau_now - tau_obs >= 0.7 s`, and (7) `d_hazard >
+  hazardDistance` AND `precipitation < weatherThreshold`.
+
+================================================================================
+7. DEFENSE-IN-DEPTH SAFETY PROTOCOLS & FAIL-SAFE TIMING MATRIX
+================================================================================
+
+GhostDriver layers redundant fail-safes across Browser, Backend, and Sender:
+
+  +------------------------------+-------------+--------------+---------------+
+  | Safety Guard / Watchdog      | Enforced At | Threshold    | Fail-Safe Act |
+  +------------------------------+-------------+--------------+---------------+
+  | Manual Control Watchdog      | Backend Hub | 750 ms       | Latch brake=1 |
+  |                              | & Python    | (local mono) | + mode STOPPED|
+  +------------------------------+-------------+--------------+---------------+
+  | Autonomous Supervision Pulse | Backend ->  | 750 ms       | Disable TM +  |
+  | (`vehicle:supervise`)        | Python      | (local mono) | latch brake=1 |
+  +------------------------------+-------------+--------------+---------------+
+  | Camera & AI Output Freshness | Python      | 2,000 ms     | Latch brake=1 |
+  | (raw + processed + pipeline) | Sender      | (local mono) | & ready=False |
+  +------------------------------+-------------+--------------+---------------+
+  | Browser Decoded Frame Stall  | Frontend    | 4,000 ms     | Close WebRTC  |
+  | (`useWebRTC.js`)             | Browser     |              | + latch stop  |
+  +------------------------------+-------------+--------------+---------------+
+  | Backend Frame Heartbeat      | Backend Hub | 5,000 ms     | Stop stream + |
+  | (`stream:ready`)             |             |              | latch brake=1 |
+  +------------------------------+-------------+--------------+---------------+
+  | Provider Telemetry / Status  | Backend Hub | 6,000 ms     | Drop vehicle  |
+  |                              |             |              | & release dash|
+  +------------------------------+-------------+--------------+---------------+
+  | Research RPC Acknowledgement | Backend Hub | 8,000 ms     | Reject op +   |
+  | (`research:apply`)           |             |              | latch brake=1 |
+  +------------------------------+-------------+--------------+---------------+
+  | WebRTC Initial Negotiation   | Backend &   | 45,000 ms    | Abort session |
+  |                              | Browser     |              | & latch stop  |
+  +------------------------------+-------------+--------------+---------------+
+  | WebRTC Automatic Retry       | Browser     | 2s, 4s, 6s   | Max 3 retries;|
+  | Backoff (`t = 2000 * k ms`)  |             | (k=1,2,3)    | stays stopped |
+  +------------------------------+-------------+--------------+---------------+
+
+  Additional Structural Safety Invariants:
+  - Generation & Safety Epoch Cancellation: Backend increments `safetyEpoch`
+    and sender increments `generation` on every stop/emergency/disconnect.
+    Any queued or in-flight operation whose captured counter no longer matches
+    is aborted and rejected; telemetry can NEVER clear a stop latch.
+  - Browser Focus & Repeat Protection: `blur`, `visibilitychange` (hidden),
+    input/button `focusin`, or any mode/direction/emergency/stream transition
+    clears held keys and emits `brake=1.0`; stale OS key repeats are ignored.
+  - Zero Auto-Resume: Vehicles always boot stopped; video retries, Socket.IO
+    reconnects, and config/reset commands never resume driving automatically.
+  - Safe Teardown: `bridge.py` awaits startup/worker threads before destroying
+    strictly owned CARLA actors, restoring original weather, and flushing logs.
+
+================================================================================
+8. RESEARCH SCENARIOS, OBSTRUCTION GEOMETRY & PHYSICAL APPROXIMATIONS
+================================================================================
+
+8.1 CONFIGURABLE ENVIRONMENTAL & HAZARD PRESETS
+-----------------------------------------------
+Defined in `carla-service/scenario-configs/*.json` and enforced by
+`ScenarioManager` (`scenarios.py`), selectable with `severity in {1, 2, 3}`,
+integer `seed in [0, 2147483647]` (default `2026`), `blockage in {partial,
+full}`, and custom wet-weather/friction overrides:
+
+  +-----------+------------------+-----------------+--------------------------+
+  | Preset    | Weather Fields   | Physical /      | Trigger & Expected       |
+  |           | (Sev 1 / 2 / 3)  | Actor Effects   | Response                 |
+  +-----------+------------------+-----------------+--------------------------+
+  | normal    | Cloud 10, Rain 0,| Standard grip,  | No scripted trigger;     |
+  |           | Wet 0, Fog 0,    | ambient traffic | ends at route completion |
+  |           | Sun alt +65 deg  | only            |                          |
+  +-----------+------------------+-----------------+--------------------------+
+  | rain      | Cloud 90, Wet100,| Friction trigger| Scripted weather (>=80%  |
+  |           | Puddles 60, Sun  | box (~36m ahead)| for 1s) or hazard zone   |
+  |           | +15 deg, Rain 35/| mu = 0.8/0.5/0.3| -> stop & takeover alert |
+  |           | 65/95, Fog 10/30/|                 |                          |
+  |           | 60               |                 |                          |
+  +-----------+------------------+-----------------+--------------------------+
+  | landslide | Clear (same as   | Collision props | Scripted hazard zone or  |
+  |           | normal)          | or stationary   | obstacle sensor -> stop; |
+  |           |                  | 4-wheel vehicle | partial: manual recovery;|
+  |           |                  | roadblock       | full: impassable stop    |
+  +-----------+------------------+-----------------+--------------------------+
+  | flood     | Same as rain,    | Local friction  | Scripted hazard zone or  |
+  |           | Puddles/deposits | box (0.8/0.5/   | weather threshold -> stop|
+  |           | raised to 90%    | 0.3) ONLY       | (APPROXIMATION ONLY)     |
+  +-----------+------------------+-----------------+--------------------------+
+  | combined  | Same as flood    | Friction trigger| Weather, hazard zone, or |
+  |           | (Rain 35/65/95,  | PLUS collision  | obstacle sensor -> stop  |
+  |           | Fog 10/30/60,    | roadblock props | & manual recovery / stop |
+  |           | Puddles 90%)     |                 |                          |
+  +-----------+------------------+-----------------+--------------------------+
+
+  Overridable Wet-Scenario Bounds: `precipitation`, `wetness`, `puddles`,
+  `fogDensity` in `[0, 100]`; `sunAltitude` in `[-90, 90]` deg; `friction` in
+  `[0.05, 2.0]`. Visual appearance and tire grip remain decoupled effects.
+
+8.2 VECTOR GEOMETRY OF OBSTRUCTION PLACEMENT & LOCAL FRICTION VOLUMES
+---------------------------------------------------------------------
+  - Target Hazard Waypoint `w_h`:
+    When an active route with >9 points exists, `w_h` is selected at index
+    `min(i_closest + 9, N_pts - 1)` (~36 m ahead at 4 m spacing, rejecting if
+    remaining distance `< 15 m`); otherwise `waypoint.next(36.0)`.
+  - Local Friction Trigger Volume (`static.trigger.friction`):
+    Spawned centered at `w_h.transform` with CARLA centimeter extents:
+        extent_x = 800 cm (8.0 m), extent_y = 500 cm (5.0 m), extent_z = 200 cm
+    and friction coefficient `mu in {0.8, 0.5, 0.3}` (or custom override).
+  - Obstruction Spawn Vector Coordinates (`_obstruction`):
+    Let `p_h = w_h.transform.location`, `r_hat = w_h.transform.get_right_vector()`,
+    `f_hat = w_h.transform.get_forward_vector()`, and `w_lane = w_h.lane_width`.
+      * Partial blockage (`k = 0`)    : `offset_0 = +0.25 * w_lane`
+      * Full blockage (`k in {0, 1}`) : `offset_0 = -0.25 * w_lane`,
+                                        `offset_1 = +0.25 * w_lane`
+    World spawn location for obstacle `k`:
+
+        p_obs(k) = p_h + offset_k * r_hat + (5.0 * k) * f_hat + (0, 0, 0.4)
+
+    Runtime blueprint discovery searches `static.prop.*` matching `rock`,
+    `stone`, or `debris`; if absent in stock CARLA, falls back to stationary
+    4-wheel vehicles (`autopilot=False`, `brake=1.0`, `hand_brake=True`) with
+    an explicit dashboard warning.
+
+8.3 MID-AUTONOMY HAZARD INJECTION & CLEAN ROLLBACK GUARANTEES
+-------------------------------------------------------------
+  - Only `trial` commands and `scenario:start` (for non-`none` presets) preserve
+    active `AUTONOMOUS` authority, enabling dynamic mid-run hazard injection.
+  - Scenario reset/stop requires `v_kmh <= v_dir_limit`. Any exception mid-
+    spawn invokes `reset()` atomically, destroying partial actors and restoring
+    `original_weather` without altering ego physics or unrelated map actors.
+
+8.4 SCIENTIFIC HONESTY DISCLOSURES & CUSTOM UE 4.26 / DATASET ROADMAP
+---------------------------------------------------------------------
+  - Flood Approximation Limit: Puddles + local friction box + scripted trigger
+    only; NO water depth, buoyancy, hydrodynamic drag, current force,
+    hydroplaning, submerged road geometry, refraction, or engine flooding.
+  - Landslide Approximation Limit: Static rigid collision props (or parked
+    vehicles); NO dynamic soil flow, falling debris physics, or guaranteed
+    passability without live map validation.
+  - Future Custom Unreal Engine 4.26 & Learned Hazard Workflow: Requires source-
+    built CARLA/UE 4.26 to package closed-collision landslide meshes and real
+    water volumes preserving OpenDRIVE lanes, plus session-split CARLA datasets
+    (zero adjacent-frame train/test leakage) to fine-tune dedicated hazard
+    detectors benchmarked separately from scripted triggers.
+
+================================================================================
+9. TRIAL RECORDING, EVALUATION MATHEMATICS & BENCHMARKING FRAMEWORK
+================================================================================
+
+9.1 BOUNDED ASYNCHRONOUS TRIAL RECORDER & REPRODUCIBILITY MANIFEST
+------------------------------------------------------------------
+Each trial creates `carla-service/recordings/<UTC>-<8hex>/` containing:
+  1. `manifest.json` (Zero Credentials): CARLA client/server versions, YOLO and
+     RAFT-Small filenames + SHA-256 hashes + YOLO class map + RAFT iterations,
+     Python package versions (`numpy`, `opencv-python`, `torch`, `torchvision`,
+     `ultralytics`, `aiortc`), SHA-256 hashes of every sender `.py` file,
+     extrapolation constants (`motionScale=0.7`, `maxDisplacementPixels=80`),
+     camera geometry (`640x360`, `fov=90`), resolved map/route/scenario/seeds/
+     traffic counts, policy thresholds, video settings, and trial order.
+  2. `events.jsonl`: Timestamped on `senderMonotonicNs` + UTC, capturing all
+     commands, mode/direction/scenario/video changes, controls, telemetry,
+     sensor impacts, takeover milestones, and `frame` / `frame:evaluation` rows.
+  3. Optional `frames-XXXXXX.npz` (<= 2 sets/s): Compressed raw unannotated BGR
+     uint8 arrays (`previous`, `delayed`, `reference`, optional `predicted`)
+     paired with JSON `alignment` metadata (`epoch`, `revision`, frame IDs,
+     simulation timestamps, `delayMs`, `horizonMs`, `intervalMs`).
+  Non-blocking bounded queues (`events` max 2048, `samples` max 4) count dropped
+  records rather than backpressuring live loops.
+
+9.2 FORMAL UNANNOTATED IMAGE RECONSTRUCTION METRICS (MAE, PSNR, SSIM)
+---------------------------------------------------------------------
+Computed in `comparison.py` (`image_metrics`) and re-verified offline in
+`evaluate_trials.py` on identical-shape unannotated BGR uint8 frames `A`
+(candidate: delayed `I_d` or predicted `I_hat`) and `B` (reference `I_r`),
+cast to IEEE-754 `float64` with total element count `N = 3 * H * W`:
+
+  1. Mean Absolute Error (MAE — lower is better, range [0, 255]):
+                     1      2   H-1   W-1
+        MAE(A, B) = --- *  sum  sum   sum  | A(y, x, c) - B(y, x, c) |
+                     N     c=0  y=0   x=0
+
+  2. Mean Squared Error (MSE) & Peak Signal-to-Noise Ratio (PSNR — higher better):
+                     1      2   H-1   W-1
+        MSE(A, B) = --- *  sum  sum   sum  ( A(y, x, c) - B(y, x, c) )^2
+                     N     c=0  y=0   x=0
+
+                        /  10 * log_10( 255^2 / MSE(A, B) )  [dB],  MSE > 0
+        PSNR(A, B) =   <
+                        \  null  (infinite; counted in identicalImages), MSE = 0
+
+  3. Structural Similarity Index Measure (SSIM — higher better, range [-1, 1]):
+     Computed locally via an 11x11 Gaussian kernel `G` with `sigma = 1.5`,
+     dynamic range `L = 255`, and stability constants:
+        C_1 = (0.01 * 255)^2 = 6.5025,     C_2 = (0.03 * 255)^2 = 58.5225
+
+        mu_A      = G * A,                 mu_B      = G * B
+        sigma_A^2 = G * (A^2) - mu_A^2,    sigma_B^2 = G * (B^2) - mu_B^2
+        sigma_AB  = G * (A * B) - mu_A * mu_B
+
+                        (2 * mu_A * mu_B + C_1) * (2 * sigma_AB + C_2)
+        SSIM_map = ---------------------------------------------------------
+                   (mu_A^2 + mu_B^2 + C_1) * (sigma_A^2 + sigma_B^2 + C_2)
+
+        SSIM(A, B) = (1 / N) * sum_{c, y, x} SSIM_map(y, x, c)
+
+9.3 ALIGNMENT AUDITING, PAIRED GAINS & WORSE-CASE RETENTION
+-----------------------------------------------------------
+Before scoring, `validate_alignment()` enforces five mathematical invariants:
+  (1) `D in {0, 100, 200, 500, 800}` and `t_d <= t_r - D/1000 + 10^-8`
+  (2) `|(t_r - t_d) * 1000 - H_ms| <= 10^-5`
+  (3) `f_d <= f_r` (non-future source frame)
+  (4) `t_p < t_d`, `f_p < f_d`, and `|(t_d - t_p) * 1000 - intervalMs| <= 10^-5`
+  (5) Exact metadata parity between `.npz` headers and `events.jsonl` rows.
+
+Paired Fairness & Benchmark Gains (`evaluate_trials.py`, `benchmark_prediction.py`):
+  - `pairedDelayed` and `pairedPredicted` means strictly share the identical
+    subset of reference images; delayed-only samples are segregated.
+  - Per-sample gains over unchanged delayed baseline:
+        MAE_gain  = MAE(I_d, I_r) - MAE(I_hat, I_r)      (> 0: improved)
+        SSIM_gain = SSIM(I_hat, I_r) - SSIM(I_d, I_r)    (> 0: improved)
+  - Worse-Prediction Accounting (always retained, never filtered out):
+        WorseCase = (MAE(I_hat, I_r) > MAE(I_d, I_r))
+                    OR (SSIM(I_hat, I_r) < SSIM(I_d, I_r))
+  - Parameter Sweep Win / Tie Rates across `N_p` paired samples:
+        MAE_Win% = 100 * ( sum 1[ MAE_gain > 10^-9 ] ) / N_p
+        MAE_Tie% = 100 * ( sum 1[ |MAE_gain| <= 10^-9 ] ) / N_p
+
+9.4 WEBRTC STATISTICS, NETWORK GRADING & TAKEOVER RESPONSE LATENCY
+------------------------------------------------------------------
+  - Browser WebRTC Media Metrics (`useWebRTC.js`, 1 Hz `getStats()`):
+        Delta_frames = max(0, framesDecoded_n - framesDecoded_(n-1))
+        FPS          = framesPerSecond  (if reported)
+                       else  1000 * Delta_frames / (ts_n - ts_(n-1))
+
+        Delta_lost   = max(0, packetsLost_n - packetsLost_(n-1))
+        Delta_recv   = max(0, packetsReceived_n - packetsReceived_(n-1))
+        PacketLoss%  = 100 * Delta_lost / max(1, Delta_lost + Delta_recv)
+
+        VideoRTT_ms  = round( currentRoundTripTime_s * 1000 )
+
+  - Signaling Server RTT & Quality Grading (`useTelemetry.js`, 0.5 Hz):
+        ServerRTT_ms = round( performance.now()_ack - performance.now()_send )
+        Grade: < 50 ms = EXCELLENT | < 100 ms = GOOD |
+               < 200 ms = POOR     | >= 200 ms = CRITICAL
+
+  - Sender-Monotonic Takeover Response Durations (`evaluate_trials.py`):
+    For each `takeover:trigger` at `T_trig = triggerNs`, matching subsequent
+    events with `|event.triggerNs - T_trig| < 1000 ns` and `T_ev >= T_trig`:
+
+        t_notify_ms = (T_receipt - T_trig) / 10^6   (includes signaling RTT)
+        t_ack_ms    = (T_ack     - T_trig) / 10^6   (Take manual control)
+        t_action_ms = (T_action  - T_trig) / 10^6   (first manual steer/throttle)
+
+9.5 OFFLINE EVALUATION & PARAMETER SWEEP CLI WORKFLOWS
+------------------------------------------------------
+  Multi-Trial Visual + Task Evaluator (JSON + per-trial CSV):
+    python carla-service/evaluate_trials.py \
+      carla-service/recordings/TRIAL_A carla-service/recordings/TRIAL_B \
+      --output comparison.json --csv comparison.csv
+
+  Offline Motion-Scale & Displacement-Cap Sweep (shared flow per sample):
+    python carla-service/benchmark_prediction.py \
+      carla-service/recordings/TRIAL_A --output sweep-report \
+      --method raft --raft-iterations 9 --scales 0.7 1.0 --caps 80 160 none
+
+================================================================================
+10. DEPLOYMENT, CONFIGURATION & OPERATIONS SPECIFICATION
+================================================================================
+
+10.1 HARDWARE, SOFTWARE & NETWORK PREREQUISITES
+-----------------------------------------------
+  - Local Operator Workstation (macOS / Linux): Node.js >= 22.12.0, npm,
+    Chromium/Chrome browser, `cloudflared` CLI.
+  - Remote GPU Workstation (Windows x64 / Linux x64): NVIDIA CUDA GPU (CPU
+    fallback supported at reduced FPS), CARLA v0.9.15 or v0.9.16 rendered build,
+    Python 3.10 (matching official CARLA Windows x64 wheel), outbound HTTPS/WSS
+    to `*.trycloudflare.com` and UDP/TCP access to STUN/TURN relays.
+
+10.2 OPERATOR WORKSTATION SETUP (MAC / LINUX)
+---------------------------------------------
+  From the repository root:
+    1. Install locked dependencies & generate private `backend/.env` tokens:
+         npm run setup
+    2. Validate Node version, tokens, TURN config & YOLO/RAFT SHA-256 hashes:
+         npm run doctor
+    3. (Optional) Populate `STUN_URL`, `TURN_URL`, `TURN_USERNAME`, and
+       `TURN_PASSWORD` in `backend/.env` for symmetric-NAT relay traversal.
+    4. Launch backend (port 4000) + React dashboard (port 5173):
+         npm run dev
+       (Production single-process mode: `npm run build && npm start` on 4000.)
+    5. Start Cloudflare Tunnel in a second terminal and share the HTTPS URL
+       privately with the GPU operator alongside `SENDER_TOKEN`:
+         cloudflared tunnel --url http://127.0.0.1:4000
+    6. (Optional) Build the credential-free handoff archive (~9.3 MB):
+         npm run package:sender   -> artifacts/ghostdriver-sender.zip
+
+10.3 REMOTE GPU WORKSTATION SETUP (WINDOWS / LINUX — CARLA 0.9.15 / 0.9.16)
+---------------------------------------------------------------------------
+    1. Pull `main` or extract `artifacts/ghostdriver-sender.zip` outside the
+       CARLA installation directory.
+    2. Provision Python 3.10 virtual environment & matching CARLA client:
+         py -3.10 -m venv carla-service/.venv
+         .\carla-service\.venv\Scripts\python.exe -m pip install -r carla-service/requirements-ai.txt
+         .\carla-service\.venv\Scripts\python.exe -m pip install carla==0.9.15
+         .\carla-service\.venv\Scripts\python.exe -m pip check
+       (Install CUDA-enabled PyTorch from pytorch.org; verify with
+       `python -c "import torch; print(torch.cuda.is_available())"`.)
+    3. Save `BACKEND_URL` and `SENDER_TOKEN` interactively into `.env`:
+         .\carla-service\.venv\Scripts\python.exe carla-service/configure.py
+    4. Launch CARLA in windowed, rendered, asynchronous mode:
+         & "$CarlaInstall\CarlaUE4.exe" -windowed -ResX=1280 -ResY=720 -quality-level=Low
+    5. Run model warmup & client/server version compatibility check:
+         .\carla-service\.venv\Scripts\python.exe carla-service/check_setup.py --prediction raft
+    6. Start the live bridge:
+         .\carla-service\.venv\Scripts\python.exe carla-service/bridge.py
+
+  CARLA 0.9.16 Upgrade / Rollback: Stop bridge & CARLA, upgrade/downgrade
+  `carla==0.9.16` (or `0.9.15`), launch the matching `CarlaUE4.exe`, verify via
+  `check_setup.py`, and restart `bridge.py`. No token/backend changes required.
+  Raw-camera troubleshooting: `bridge.py --ai off --prediction off --traffic 0
+  --bicycles 0 --pedestrians 0`.
+
+10.4 BRIDGE CLI FLAGS, ENVIRONMENT PROFILES & CREDENTIAL-FREE PACKAGING
+-----------------------------------------------------------------------
+  +---------------------------+------------------+---------------------------+
+  | CLI Flag / Env Variable   | Default          | Specification             |
+  +---------------------------+------------------+---------------------------+
+  | `--backend` / BACKEND_URL | http://127.0.0.1 | Base URL (HTTPS required  |
+  |                           | :4000            | for non-localhost hosts)  |
+  | `--host` / `--port`       | 127.0.0.1 / 2000 | CARLA RPC host & port     |
+  | `--tm-port`               | 8000             | CARLA Traffic Manager port|
+  | `--name` / VEHICLE_NAME   | Friend CARLA     | Operator dashboard label  |
+  | `--vehicle`               | vehicle.tesla.   | Ego blueprint filter      |
+  |                           | model3           |                           |
+  | `--width` / `--height`    | 640 / 360        | RGB camera frame size     |
+  | `--ai` / AI_MODE          | off (`yolo` for  | Enable YOLO + comparison  |
+  |                           | research views)  | pipeline                  |
+  | `--device` / AI_DEVICE    | auto             | `auto`, `cpu`, CUDA idx   |
+  | `--confidence`            | 0.4              | YOLO threshold in (0, 1]  |
+  | `--ai-fps` / AI_FPS       | 30               | Max AI loop rate (0, 60]  |
+  | `--prediction`            | off (`raft` in   | `off`, `raft`, `farneback`|
+  |                           | `.env.example`)  |                           |
+  | `--raft-iterations`       | 9                | RAFT GRU steps [1..32]    |
+  | `--prediction-ms`         | 250              | Legacy horizon [1..800]ms |
+  | `--optical-flow`          | false            | Legacy Farneback HSV panel|
+  | `--research/--no-research`| true             | Research v1 vs legacy     |
+  | `--video-delay`           | 200              | 0/100/200/500/800 ms      |
+  | `--view`                  | compare          | compare/delayed/predicted/|
+  |                           |                  | reference                 |
+  | `--direction-speed-limit` | 1.0              | Reverse gate (0, 5] km/h  |
+  | `--traffic`/`--bicycles`/ | 30 / 5 / 20      | Ambient actor counts      |
+  | `--pedestrians`           |                  | [0..200]                  |
+  | `--seed` / RESEARCH_SEED  | 2026             | RNG seed [0..2147483647]  |
+  | `--record-dir`            | recordings/      | Local trial log root      |
+  +---------------------------+------------------+---------------------------+
+
+10.5 TWO-COMPUTER LIVE ACCEPTANCE VERIFICATION CHECKLIST
+--------------------------------------------------------
+  1. Version Match & Discovery: Confirm matching 0.9.15/0.9.16 client/server
+     and ready research sender appearance in dashboard.
+  2. Stop-Gated Reverse & Manual Drive: Confirm `STOPPED` start, rejection of
+     `R` above 1 km/h, Reverse acceleration on `W`, braking on `S`, `A`/`D`
+     steering, `Space` latch, and actual CARLA gear readout.
+  3. Supervised Autonomy Handoff: Select straight route, start `AUTONOMOUS`,
+     confirm TM drives while manual keys are ignored, then take manual control.
+  4. Mid-Autonomy Landslide Test: Start `landslide` (partial) mid-run; confirm
+     ~36 m placement, fallback warning if parked vehicle used, `TAKEOVER_
+     REQUESTED` braking, manual recovery, and full-blockage stop behavior.
+  5. Rain / Flood & Re-Entry Gating: Start `rain` severity 3 or `flood` mid-run;
+     confirm scripted trigger tag, flood warning, brake latch, and mandatory
+     weather reset + clear path before returning to autonomy.
+  6. Delay Comparison Sweep: Cycle 0/100/200/500/800 ms in Compare mode; verify
+     frame IDs, measured horizons, and hidden-reference operator trial views.
+  7. Trial Recording & Offline Evaluation: Record a takeover trial and run
+     `evaluate_trials.py` to inspect visual and task sections separately.
+  8. Disconnect Fail-Safe & TURN-Only Stream: Drop video/dashboard mid-autonomy
+     (confirming immediate TM disable + brake latch + no auto-resume) and test
+     streaming with `TURN relay only` checked.
+  9. Clean Reset & Shutdown: Reset scenario while stopped (confirming actor
+     removal and weather restoration), then Ctrl+C `bridge.py` and confirm zero
+     leaked GhostDriver actors.
+
+================================================================================
+11. TESTING, VERIFICATION & VALIDATION RESULTS
+================================================================================
+
+11.1 AUTOMATED LOCAL TEST SUITES, CHECKSUMS & SMOKE VERIFICATION
+----------------------------------------------------------------
+Validation baseline recorded October 25–31, 2026:
+  - Backend Suite (`npm test`): 16 / 16 tests passed covering token auth,
+    exclusive ownership, control bounds/sequencing, TURN validation, watchdogs,
+    WebRTC signaling, reconnect latches, and research acknowledgement safety
+    (confirming telemetry cannot acknowledge pending transitions and late
+    replies cannot undo emergency stops).
+  - Python Unit & Real Transport Suite (`unittest`): 35 / 35 tests passed
+    across 10 test modules, exercising real Node backend + `python-socketio` +
+    `aiortc` WebRTC encoding/decoding with stubbed CARLA APIs, real NumPy/
+    OpenCV/Farneback warping, CARLA 0.9.15/0.9.16 compatibility rules, frame
+    history cutoffs, mid-inference reset cancellation, reverse/autonomy/rain
+    takeover sequences, scenario rollback, recorder flushing, and offline
+    metric validation.
+  - Browser E2E Suite (`npm run test:browser`, Playwright + Chrome on port
+    4100): Production Vite build, 3 baseline tests, and the full research
+    workflow test passed, verifying real WebRTC frames, 20 Hz keys, emergency
+    stop, blur/focus protection, speed-gated Reverse, held-key release,
+    comparison settings, mode authority, scenarios, and takeover source display.
+  - Real Checkpoint Integrity & CPU Inference Smoke Check:
+    * `npm run doctor` confirmed exact SHA-256 matches for both `best.pt` and
+      `raft-small.pth` against `sudip-work` commit `00d414e`.
+    * `check_setup.py --models-only --prediction raft --device cpu` loaded both
+      shipped models; on `clear_traffic/000000.jpg`, YOLO detected 1 car at
+      `0.76` confidence and RAFT generated a finite `1280x360` composite image
+      in `206.7 ms` on Mac CPU (loading/rendering smoke check only, not a
+      sustained CUDA FPS benchmark).
+  - Packaging, External TURN & Cloudflare Tunnel Verification:
+    * `npm run package:sender` built a verified 9.3 MB archive (33 entries)
+      free of credentials, datasets, and virtual environments.
+    * Real `aiortc` ICE gathering verified external TURN relay allocation.
+    * Live Python sender authenticated over a public `trycloudflare.com` WSS
+      endpoint and fetched shared ICE settings (motivating the `certifi` CA
+      bundle fix).
+
+11.2 VERIFIED LOCAL FIXTURE SCOPE VS. REMAINING LIVE HARDWARE VALIDATION
+------------------------------------------------------------------------
+Local automated suites validate transport, protocol state machines, safety
+latches, mathematical kernels, and model loading using mocked CARLA APIs and
+synthetic browser canvas video. The following require execution on the live
+two-computer GPU hardware setup (Section 10.5):
+  - Windows Python 3.10 + CARLA 0.9.15/0.9.16 + NVIDIA CUDA sustained FPS under
+    simultaneous YOLO + RAFT inference.
+  - Live asynchronous CARLA Traffic Manager route-following stability.
+  - Real vehicle reverse dynamics, obstacle collision geometry, partial-route
+    passability, and tire grip response inside `static.trigger.friction` zones.
+  - Live cross-network WebRTC video throughput, TURN-only relay latency, and
+    fail-safe behavior under internet packet loss and jitter.
+  - Repeated, counterbalanced human operator driving studies.
+
+================================================================================
+12. LIMITATIONS, RISK ANALYSIS & FUTURE ENGINEERING ROADMAP
+================================================================================
+
+12.1 KNOWN TECHNICAL & EXPERIMENTAL LIMITATIONS
+-----------------------------------------------
+  1. Asynchronous Simulation Non-Determinism: The live bridge never owns
+     `world.tick()`; CARLA recommends synchronous mode for deterministic Traffic
+     Manager operation. Seeds aid setup repeatability, not bit-exact replay.
+  2. Pixel-Space Extrapolation Physical Limits: Constant-velocity backward
+     optical flow warping cannot hallucinate newly appearing objects, rapid
+     unobserved accelerations, or occluded background regions; prediction-worse
+     frames occur naturally and are retained in evaluation outputs.
+  3. COCO-80 Perception Boundary: Bundled YOLOv8n detects standard road users
+     only—no landslide, debris, flood-depth, or dangerous-rain classes exist.
+  4. Physical Approximations in Hazard Presets: Stock flood and landslide
+     scenarios approximate visual/friction/obstacle triggers without real fluid
+     hydrodynamics or deformable soil physics.
+  5. Glass-to-Glass Latency & Cross-Host Clocks: Peer RTT and signaling RTT do
+     not measure total camera-to-display latency; cross-host command-age
+     rejection requires synchronized clocks (NTP/PTP) not yet enforced.
+  6. Ephemeral Quick Tunnels & Dev Advisories: `trycloudflare.com` quick tunnels
+     rotate URLs on restart; 7 build-time advisories persist in Tailwind CSS 3
+     dev tooling (backend `npm audit` has zero advisories).
+
+12.2 FUTURE ENGINEERING ROADMAP
+-------------------------------
+  - Counterbalanced Human-in-the-Loop Teleoperation Studies: Execute repeated
+    Delayed-Only vs. Predicted-Only trials (reference hidden) across 0–800 ms
+    delays, correlating objective driving safety metrics independently from
+    image-space MAE/PSNR/SSIM scores.
+  - Custom Unreal Engine 4.26 Disaster Maps: Package closed-collision landslide
+    meshes and physically validated flood water volumes (buoyancy, drag, sensor
+    refraction) preserving OpenDRIVE topology.
+  - Specialized Hazard Perception & Monocular Depth: Train session-split hazard
+    detectors on multi-weather CARLA sequences and integrate calibrated depth
+    estimation (e.g., Depth Anything V2) for metric proximity alerts.
+  - Dedicated Synchronous Deterministic Runner: Build an offline tick-owning
+    CARLA harness for reproducible Traffic Manager benchmarking without altering
+    the live asynchronous teleoperation bridge.
+  - Production Network & Control Hardware: Migrate to named Cloudflare Tunnels,
+    self-hosted Coturn TURN servers, NVENC H.264 WebRTC acceleration, clock-
+    synced glass-to-glass latency probes, and Web Gamepad API steering wheels.
+
+================================================================================
+13. CONCLUSION
+================================================================================
+
+GhostDriver establishes a rigorously engineered, security-hardened, and
+mathematically grounded platform for distributed autonomous driving simulation,
+edge AI perception, and teleoperation latency-compensation research. By
+decoupling remote GPU simulation and deep learning inference (CARLA, YOLOv8n,
+RAFT-Small) from a lightweight local React/WebRTC operator cockpit across
+Cloudflare Tunnels and STUN/TURN relays, GhostDriver eliminates major hardware
+and networking barriers without sacrificing safety or experimental integrity.
+
+Its formal five-state driving authority machine, redundant 750 ms watchdogs,
+epoch-guarded race cancellation, zero-leakage backward-flow extrapolation
+kernel, debounced multi-source takeover engine, bounded asynchronous trial
+recorder, and auditable MAE/PSNR/SSIM + sender-monotonic task evaluation tools
+together form a transparent, reproducible engineering foundation ready for live
+two-computer evaluation and human-autonomy teaming studies.
+
+================================================================================
+14. REFERENCES & INTERNAL DOCUMENTATION INDEX
+================================================================================
+
+ACADEMIC & STANDARDS REFERENCES:
+  [1] Dosovitskiy, A., Ros, G., Codevilla, F., Lopez, A., & Koltun, V. (2017).
+      "CARLA: An Open Urban Driving Simulator." CoRL 2017, PMLR 78:1-16.
+      (`research_paper/carla.pdf`)
+  [2] Teed, Z., & Deng, J. (2020). "RAFT: Recurrent All-Pairs Field Transforms
+      for Optical Flow." ECCV 2020, pp. 402-419. (`research_paper/raft.pdf`)
+  [3] Farneback, G. (2003). "Two-Frame Motion Estimation Based on Polynomial
+      Expansion." SCIA 2003, LNCS 2749, pp. 363-370.
+  [4] Wang, Z., Bovik, A. C., Sheikh, H. R., & Simoncelli, E. P. (2004).
+      "Image Quality Assessment: From Error Visibility to Structural
+      Similarity." IEEE Transactions on Image Processing, 13(4), 600-612.
+  [5] Ultralytics (2023–2026). "YOLOv8 Real-Time Object Detection Framework."
+      https://docs.ultralytics.com/
+  [6] Sensors (2024). "Network Latency in Teleoperation of Connected and
+      Autonomous Vehicles: A Review of Trends, Challenges, and Mitigation
+      Strategies." Sensors, 24(12), 3957. (`research_paper/sensors-24-03957-v2.pdf`)
+  [7] Yang, L., Kang, B., Huang, Z., Zhao, Z., Xu, X., Feng, J., & Zhao, H.
+      (2024). "Depth Anything V2." NeurIPS 2024.
+      (`research_paper/depth anything v2.pdf`)
+  [8] ACM Reference Archive (`research_paper/3342197.3344534.pdf`,
+      DOI: 10.1145/3342197.3344534).
+  [9] IETF RFC 8445 (ICE), IETF RFC 8656 (TURN), W3C WebRTC 1.0 Specification,
+      and CARLA v0.9.15 / v0.9.16 Official Python API Documentation.
+
+INTERNAL REPOSITORY DOCUMENTATION:
+  - `README.md`                          : Top-level overview & validation cmds
+  - `plan.md`                            : Initial runnable architecture plan
+  - `docs/QUICK_START.md`                : Fast two-computer setup guide
+  - `docs/STEPS_TO_RUN.md`               : Complete numbered startup runbook
+  - `docs/LAPTOP_SETUP.md`               : Operator workstation, tokens & TURN
+  - `docs/FRIEND_SETUP.md`               : Remote Windows/Linux GPU CARLA setup
+  - `docs/CONNECTION_TEST.md`            : Cross-network & TURN-only test guide
+  - `docs/protocol.md`                   : Base Socket.IO & WebRTC contract
+  - `docs/RESEARCH_PROTOCOL.md`          : Research v1 commands, video & metrics
+  - `docs/RESEARCH_IMPLEMENTATION.md`    : Research architecture & invariants
+  - `docs/AI_TRAFFIC.md`                 : YOLO, RAFT & traffic integration notes
+  - `docs/AI_VALIDATION.md`              : AI integration test & hash record
+  - `docs/VALIDATION.md`                 : Research platform validation report
+  - `docs/CARLA_COMPATIBILITY.md`        : CARLA 0.9.15 / 0.9.16 upgrade guide
+  - `docs/PERSONAL_SETUP_AND_TRAINING.md`: Scenarios, UE 4.26 & model training
+  - `docs/TWO_COMPUTER_TEST.md`          : Live two-computer acceptance checklist
+================================================================================
+END OF TECHNICAL REPORT
+================================================================================

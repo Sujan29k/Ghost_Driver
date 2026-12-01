@@ -15,7 +15,7 @@ const BINDINGS = [
 export default function KeyboardHelp() {
   return (
     <div className="ghost-panel p-3 flex flex-col gap-2">
-      <span className="text-[10px] font-mono text-ghost-muted uppercase tracking-widest">Keybindings</span>
+      <span className="text-[10px] font-mono font-semibold text-slate-300 uppercase tracking-widest">Driver Keybindings</span>
       <div className="flex flex-col gap-1.5">
         {BINDINGS.map(({ keys, action, color }) => (
           <div key={action} className="flex items-center justify-between gap-2">

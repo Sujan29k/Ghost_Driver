@@ -1,18 +1,147 @@
 import { create } from 'zustand';
-const vehicleDefaults = { vehicleConnected: false, connectedVehicleId: null, mode: null,
-  speed: 0, throttle: 0, brake: 0, steer: 0, gear: 'N', heading: 0,
-  perception: null, traffic: null, research: null, researchVersion: 0, researchPending: false, comparison: null,
-  videoWanted: false, streamActive: false, sessionId: null, webrtcStatus: 'idle', carlaStatus: 'offline',
-  emergency: true, activeKeys: new Set(), fps: 0, packetLoss: 0, videoRtt: null, telemetryAt: null };
+
+const MAX_HISTORY = 60;
+const MAX_EVENTS = 60;
+let eventCounter = 0;
+
+const emptyHistory = () => ({
+  speed: [],
+  fps: [],
+  videoRtt: [],
+  serverRtt: [],
+  packetLoss: [],
+  processingMs: [],
+});
+
+function appendPoint(list, value) {
+  if (!Number.isFinite(value)) return list;
+  const next = list.length >= MAX_HISTORY ? list.slice(list.length - MAX_HISTORY + 1) : list.slice();
+  next.push(value);
+  return next;
+}
+
+const vehicleDefaults = {
+  vehicleConnected: false,
+  connectedVehicleId: null,
+  mode: null,
+  speed: 0,
+  throttle: 0,
+  brake: 0,
+  steer: 0,
+  gear: 'N',
+  heading: 0,
+  perception: null,
+  traffic: null,
+  research: null,
+  researchVersion: 0,
+  researchPending: false,
+  comparison: null,
+  videoWanted: false,
+  streamActive: false,
+  sessionId: null,
+  webrtcStatus: 'idle',
+  carlaStatus: 'offline',
+  emergency: true,
+  activeKeys: new Set(),
+  fps: 0,
+  packetLoss: 0,
+  videoRtt: null,
+  telemetryAt: null,
+  history: emptyHistory(),
+  lastHistoryAt: 0,
+};
+
 const useVehicleStore = create((set) => ({
-  ...vehicleDefaults, socketConnected: false, vehicles: [], error: '', latency: null,
-  networkQuality: 'unknown', statsAvailable: false, videoRoute: 'Unknown', relayOnly: false, retryCount: 0, turnConfigured: false, allowDemo: false,
+  ...vehicleDefaults,
+  socketConnected: false,
+  vehicles: [],
+  error: '',
+  latency: null,
+  networkQuality: 'unknown',
+  statsAvailable: false,
+  videoRoute: 'Unknown',
+  relayOnly: false,
+  retryCount: 0,
+  turnConfigured: false,
+  allowDemo: false,
+  // In-memory cockpit preferences (never written to localStorage/sessionStorage)
+  audioMuted: false,
+  smoothControls: false,
+  leftSidebarOpen: true,
+  rightSidebarOpen: true,
+  eventLogOpen: false,
+  gamepadConnected: false,
+  gamepadName: '',
+  events: [],
+  unreadAlerts: 0,
+
   patch: (data) => set(data),
-  resetVehicle: () => set({ ...vehicleDefaults, activeKeys: new Set(), statsAvailable: false, videoRoute: 'Unknown', retryCount: 0 }),
-  updateTelemetry: (data) => set({ speed: data.speed, throttle: data.throttle, brake: data.brake,
-    steer: data.steer, gear: data.gear, heading: data.heading, emergency: data.emergency,
-    research: data.research || null, comparison: data.comparison || null,
-    perception: data.perception || null, traffic: data.traffic || null, telemetryAt: Date.now() }),
+
+  pushEvent: (level, category, message) => set((state) => {
+    const entry = {
+      id: ++eventCounter,
+      ts: new Date().toLocaleTimeString('en-US', { hour12: false }),
+      level,
+      category,
+      message,
+    };
+    const events = [entry, ...state.events].slice(0, MAX_EVENTS);
+    const bump = !state.eventLogOpen && (level === 'warning' || level === 'danger') ? 1 : 0;
+    return { events, unreadAlerts: state.unreadAlerts + bump };
+  }),
+
+  clearEvents: () => set({ events: [], unreadAlerts: 0 }),
+
+  recordNetSample: ({ fps, videoRtt, packetLoss, serverRtt }) => set((state) => ({
+    history: {
+      ...state.history,
+      fps: fps != null ? appendPoint(state.history.fps, fps) : state.history.fps,
+      videoRtt: videoRtt != null ? appendPoint(state.history.videoRtt, videoRtt) : state.history.videoRtt,
+      packetLoss: packetLoss != null ? appendPoint(state.history.packetLoss, packetLoss) : state.history.packetLoss,
+      serverRtt: serverRtt != null ? appendPoint(state.history.serverRtt, serverRtt) : state.history.serverRtt,
+    },
+  })),
+
+  resetVehicle: () => set({
+    ...vehicleDefaults,
+    activeKeys: new Set(),
+    statsAvailable: false,
+    videoRoute: 'Unknown',
+    retryCount: 0,
+    history: emptyHistory(),
+    lastHistoryAt: 0,
+  }),
+
+  updateTelemetry: (data) => set((state) => {
+    const now = Date.now();
+    const shouldSample = now - state.lastHistoryAt >= 450;
+    const procMs = data.comparison?.processingMs ?? data.perception?.inferenceMs ?? null;
+    const history = shouldSample
+      ? {
+          ...state.history,
+          speed: appendPoint(state.history.speed, data.speed),
+          processingMs: procMs != null ? appendPoint(state.history.processingMs, procMs) : state.history.processingMs,
+        }
+      : state.history;
+    return {
+      speed: data.speed,
+      throttle: data.throttle,
+      brake: data.brake,
+      steer: data.steer,
+      gear: data.gear,
+      heading: data.heading,
+      emergency: data.emergency,
+      research: data.research || null,
+      comparison: data.comparison || null,
+      perception: data.perception || null,
+      traffic: data.traffic || null,
+      telemetryAt: now,
+      history,
+      lastHistoryAt: shouldSample ? now : state.lastHistoryAt,
+    };
+  }),
+
   clearActiveKeys: () => set({ activeKeys: new Set() }),
 }));
+
 export default useVehicleStore;

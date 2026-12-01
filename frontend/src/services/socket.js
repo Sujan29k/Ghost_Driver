@@ -21,10 +21,16 @@ export async function researchCommand(action, data) {
   state.patch({ researchPending: true, error: '' });
   try {
     const result = await request('research:command', { action, data });
-    useVehicleStore.getState().patch({ research: result.state, emergency: result.state.stopped });
+    const store = useVehicleStore.getState();
+    store.patch({ research: result.state, emergency: result.state.stopped });
+    if (action !== 'mode') {
+      store.pushEvent('info', action.toUpperCase(), `Applied ${action} settings`);
+    }
     return result;
   } catch (error) {
-    useVehicleStore.getState().patch({ error: error.message });
+    const store = useVehicleStore.getState();
+    store.patch({ error: error.message });
+    store.pushEvent('warning', action.toUpperCase(), error.message);
     throw error;
   } finally {
     useVehicleStore.getState().patch({ researchPending: false });

@@ -29,6 +29,7 @@ export default function useWebRTC(videoRef) {
     const fail = (error, id) => {
       if (!id || id !== sessionId) return;
       socket.emit('stream:error', { sessionId: id, message: error.message });
+      state().pushEvent('warning', 'VIDEO', error.message);
       close(); patch({ error: `Video: ${error.message}` }); retry();
     };
     const starting = (data) => {
@@ -90,8 +91,9 @@ export default function useWebRTC(videoRef) {
         reports.forEach((r) => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = reports.get(r.selectedCandidatePairId); });
         if (!pair) reports.forEach((r) => { if (r.type === 'candidate-pair' && r.selected) pair = r; });
         const local = pair && reports.get(pair.localCandidateId), remote = pair && reports.get(pair.remoteCandidateId);
-        patch({ videoRtt: Number.isFinite(pair?.currentRoundTripTime) && pair.currentRoundTripTime >= 0
-          ? Math.round(pair.currentRoundTripTime * 1000) : null });
+        const rttMs = Number.isFinite(pair?.currentRoundTripTime) && pair.currentRoundTripTime >= 0
+          ? Math.round(pair.currentRoundTripTime * 1000) : null;
+        patch({ videoRtt: rttMs });
         patch({ videoRoute: local?.candidateType === 'relay' || remote?.candidateType === 'relay' ? 'TURN relay'
           : local?.candidateType && remote?.candidateType ? 'Direct' : 'Unknown' });
         reports.forEach((r) => {
@@ -100,13 +102,17 @@ export default function useWebRTC(videoRef) {
           const fps = r.framesPerSecond ?? (previous ? 1000 * frames / (r.timestamp - previous.timestamp) : 0);
           const lost = Math.max(0, (r.packetsLost || 0) - (previous?.packetsLost || 0));
           const received = Math.max(0, r.packetsReceived - (previous?.packetsReceived || 0));
+          const safeFps = Number.isFinite(fps) ? fps : 0;
+          const lossPct = 100 * lost / Math.max(1, lost + received);
           if (frames > 0 && videoRef.current?.readyState >= 2) {
             lastFrameAt = Date.now(); retryCount = 0;
+            if (!state().streamActive) state().pushEvent('success', 'VIDEO', `WebRTC video active (${state().videoRoute})`);
             patch({ streamActive: true, webrtcStatus: 'active', retryCount: 0, error: '' });
             // Repeated readiness is a received-frame heartbeat, also checked by the backend.
-            socket.emit('stream:ready', { sessionId: id, stats: { fps: Number.isFinite(fps) ? fps : 0, packetLoss: 100 * lost / Math.max(1, lost + received), videoRtt: useVehicleStore.getState().videoRtt, backendRttMs: useVehicleStore.getState().latency, browserTimestamp: Date.now() } });
+            socket.emit('stream:ready', { sessionId: id, stats: { fps: safeFps, packetLoss: lossPct, videoRtt: rttMs, backendRttMs: useVehicleStore.getState().latency, browserTimestamp: Date.now() } });
           }
-          patch({ fps: Number.isFinite(fps) ? fps : 0, packetLoss: 100 * lost / Math.max(1, lost + received), statsAvailable: true });
+          patch({ fps: safeFps, packetLoss: lossPct, statsAvailable: true });
+          state().recordNetSample({ fps: safeFps, videoRtt: rttMs, packetLoss: lossPct });
           previous = r;
         });
         if (state().streamActive && Date.now() - lastFrameAt > 4000) fail(new Error('Camera frames stopped arriving'), id);
