@@ -4,7 +4,7 @@ Transport: Socket.IO v4 protocol (JavaScript socket.io-client 4.x; python-socket
 
 ## Authentication and ICE
 
-Both roles authenticate using Socket.IO `auth: {role: "dashboard" | "sender", token}`. Tokens in URLs/query strings are not accepted. The backend requires distinct `DASHBOARD_TOKEN` and `SENDER_TOKEN` values of at least 32 characters. Sender credentials cannot acquire operator ownership; dashboard credentials cannot register a sender. Mock senders additionally require `ALLOW_DEMO=true`.
+both roles authenticate using Socket.IO `auth: {role: "dashboard" | "sender", token}`. Tokens in URLs/query strings are not accepted. The backend requires distinct `DASHBOARD_TOKEN` and `SENDER_TOKEN` values of at least 32 characters. Sender credentials cannot acquire operator ownership; dashboard credentials cannot register a sender. Mock senders additionally require `ALLOW_DEMO=true`.
 
 Authenticated clients request `rtc:config` with `{}` and receive `{success:true, iceServers, allowDemo}`. ICE entries use `{urls, username?, credential?}`. The backend reads STUN_URL, TURN_URL, TURN_USERNAME and TURN_PASSWORD from its environment. Never log these payloads or put credentials in a Vite bundle.
 
