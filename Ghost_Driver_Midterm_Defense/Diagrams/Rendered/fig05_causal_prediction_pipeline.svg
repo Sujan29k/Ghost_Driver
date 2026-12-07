@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="620" viewBox="0 0 1180 620">
+  <title>Zero-Leakage Causal Delayed-Frame Selection and Predictive Pipeline</title>
+  <defs>
+    <style>
+      .title { font-family: "Segoe UI", Arial, sans-serif; font-size: 20px; font-weight: 700; fill: #0F172A; }
+      .subtitle { font-family: "Segoe UI", Arial, sans-serif; font-size: 12.5px; fill: #475569; }
+      .sec-title { font-family: "Segoe UI", Arial, sans-serif; font-size: 13.5px; font-weight: 700; fill: #1B365D; }
+      .box-title { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #0F172A; }
+      .box-title-w { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #FFFFFF; }
+      .box-sub { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; fill: #334155; }
+      .box-sub-w { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; fill: #E2E8F0; }
+      .mono { font-family: Consolas, "Courier New", monospace; font-size: 10.5px; fill: #1E293B; }
+      .mono-w { font-family: Consolas, "Courier New", monospace; font-size: 10.5px; fill: #F1F5F9; }
+      .edge-lbl { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5px; font-weight: 600; fill: #1E293B; }
+      .badge { font-family: "Segoe UI", Arial, sans-serif; font-size: 10px; font-weight: 700; }
+      .small { font-family: "Segoe UI", Arial, sans-serif; font-size: 10px; fill: #475569; }
+    </style>
+    <marker id="arr-navy" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1B365D"/>
+    </marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
+    </marker>
+    <filter id="shadow" x="-3%" y="-3%" width="106%" height="108%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+  <rect width="1180" height="620" fill="#FFFFFF"/>
+
+  <text x="30" y="36" class="title">Zero-Leakage Causal Frame Selection, Optical Flow &amp; Bounded Backward Warping Pipeline</text>
+  <text x="30" y="56" class="subtitle">Verified from carla-service/comparison.py &amp; prediction.py — strict separation prevents future reference frame leakage into flow or YOLO</text>
+
+  <!-- Timeline Ring Buffer Box -->
+  <rect x="30" y="80" width="1120" height="148" rx="10" fill="#F8FAFC" stroke="#1B365D" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="48" y="104" class="sec-title">1. BOUNDED THREAD-SAFE FRAME HISTORY RING BUFFER (FrameHistory: |H| &lt;= 90 frames AND memory &lt;= 128 MiB)</text>
+  <text x="48" y="122" class="small">Epoch resets (epoch++) on timestamp rollback (t_new &lt;= t_last), dropout (&gt; 1.0 s), configuration change, or explicit buffer clear</text>
+
+  <!-- Frame Slots -->
+  <line x1="60" y1="168" x2="1095" y2="168" stroke="#94A3B8" stroke-width="2" marker-end="url(#arr-slate)"/>
+  <text x="1105" y="172" class="small">sim time t</text>
+
+  <!-- Earlier frames -->
+  <rect x="75" y="140" width="84" height="52" rx="5" fill="#E2E8F0" stroke="#94A3B8"/>
+  <text x="117" y="162" text-anchor="middle" class="mono">H[0]</text>
+  <text x="117" y="179" text-anchor="middle" class="small">older</text>
+
+  <text x="182" y="171" text-anchor="middle" class="box-title">...</text>
+
+  <!-- Previous frame p = H[i*-1] -->
+  <rect x="210" y="136" width="142" height="60" rx="6" fill="#DBEAFE" stroke="#2E6DA4" stroke-width="2.2"/>
+  <text x="281" y="156" text-anchor="middle" class="box-title" fill="#1E40AF">Previous I_p = H[i*-1]</text>
+  <text x="281" y="174" text-anchor="middle" class="mono">time t_p &lt; t_d</text>
+  <text x="281" y="189" text-anchor="middle" class="small">frame f_p</text>
+
+  <!-- Delayed frame d = H[i*] -->
+  <rect x="394" y="136" width="154" height="60" rx="6" fill="#CCFBF1" stroke="#0D9488" stroke-width="2.2"/>
+  <text x="471" y="156" text-anchor="middle" class="box-title" fill="#0F766E">Delayed I_d = H[i*]</text>
+  <text x="471" y="174" text-anchor="middle" class="mono">t_d &lt;= t_r - D/1000</text>
+  <text x="471" y="189" text-anchor="middle" class="small">frame f_d</text>
+
+  <!-- Cutoff vertical dashed line -->
+  <line x1="566" y1="130" x2="566" y2="218" stroke="#D97706" stroke-width="2" stroke-dasharray="4,3"/>
+  <text x="572" y="216" class="badge" fill="#B45309">Cutoff t_cut = t_r - D/1000 (D in {0,100,200,500,800} ms)</text>
+
+  <!-- Intermediate unseen frames -->
+  <rect x="615" y="142" width="110" height="48" rx="5" fill="#F1F5F9" stroke="#CBD5E1" stroke-dasharray="3,2"/>
+  <text x="670" y="164" text-anchor="middle" class="small">intermediate</text>
+  <text x="670" y="179" text-anchor="middle" class="small">(unexposed)</text>
+  <text x="748" y="171" text-anchor="middle" class="box-title">...</text>
+
+  <!-- Reference frame r = H[-1] -->
+  <rect x="780" y="136" width="275" height="60" rx="6" fill="#FEE2E2" stroke="#DC2626" stroke-width="2.2"/>
+  <text x="917" y="156" text-anchor="middle" class="box-title" fill="#991B1B">Newest Reference I_r = H[-1]</text>
+  <text x="917" y="174" text-anchor="middle" class="mono">time t_r, frame f_r</text>
+  <text x="917" y="189" text-anchor="middle" class="badge" fill="#B91C1C">NEVER PASSED TO FLOW OR YOLO</text>
+
+  <!-- Interval & Horizon Brackets -->
+  <path d="M 281 200 L 281 214 L 471 214 L 471 200" stroke="#2E6DA4" stroke-width="1.6" fill="none"/>
+  <text x="376" y="226" text-anchor="middle" class="mono" fill="#1E40AF">Delta_t = t_d - t_p in (0, 1] s</text>
+  <path d="M 471 200 L 471 206 L 917 206 L 917 200" stroke="#DC2626" stroke-width="1.6" fill="none"/>
+
+  <!-- Processing Columns -->
+  <!-- Column A: Backward Optical Flow -->
+  <rect x="30" y="256" width="350" height="224" rx="8" fill="#FFFFFF" stroke="#2E6DA4" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="30" y="256" width="350" height="30" rx="8" fill="#2E6DA4"/>
+  <rect x="30" y="274" width="350" height="12" fill="#2E6DA4"/>
+  <text x="44" y="276" class="box-title-w">2A. Causal Backward Flow: (I_d, I_p) -&gt; F_bwd</text>
+  <text x="44" y="306" class="box-sub">• Strictly uses ONLY causal pair (I_p, I_d)</text>
+  <text x="44" y="325" class="box-sub">• RAFT-Small: resize max W'=320, min 128px,</text>
+  <text x="44" y="341" class="box-sub">  6 ConvGRU iters (default), CUDA SM&gt;=7.0 AMP</text>
+  <text x="44" y="361" class="box-sub">• Farneback: CPU 3-level quadratic polynomial</text>
+  <text x="44" y="377" class="box-sub">  baseline (winsize=15, poly_n=5, sigma=1.2)</text>
+  <text x="44" y="399" class="box-sub">• Output: FP32 finite F_bwd(x,y) = (u, v)</text>
+  <text x="44" y="416" class="small">  mapping pixel at t_d back to its origin at t_p</text>
+  <rect x="44" y="430" width="322" height="38" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+  <text x="205" y="446" text-anchor="middle" class="mono">H_ms = max(0, (t_r - t_d) * 1000)</text>
+  <text x="205" y="461" text-anchor="middle" class="small">Measured simulation horizon (never nominal FPS)</text>
+
+  <!-- Column B: Bounded Backward Warp -->
+  <rect x="415" y="256" width="350" height="224" rx="8" fill="#FFFFFF" stroke="#0D9488" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="415" y="256" width="350" height="30" rx="8" fill="#0D9488"/>
+  <rect x="415" y="274" width="350" height="12" fill="#0D9488"/>
+  <text x="429" y="276" class="box-title-w">2B. Shared Extrapolation Kernel (warp_flow)</text>
+  <text x="429" y="306" class="mono">1. alpha = (H_ms / (1000 * Delta_t)) * s</text>
+  <text x="429" y="324" class="small">   Default empirical damping s = 0.7</text>
+  <text x="429" y="346" class="mono">2. d_raw = alpha * F_bwd(x, y)</text>
+  <text x="429" y="366" class="mono">3. d_cap = d_raw * min(1, d_max / max(||d_raw||, 1e-6))</text>
+  <text x="429" y="384" class="small">   Direction-preserving radial cap d_max = 80.0 px</text>
+  <text x="429" y="406" class="mono">4. map = (G_x + d_cap_x, G_y + d_cap_y)</text>
+  <text x="429" y="426" class="mono">5. I_hat = cv2.remap(I_d, map, LINEAR, REPLICATE)</text>
+  <rect x="429" y="438" width="322" height="30" rx="5" fill="#CCFBF1" stroke="#5EEAD4"/>
+  <text x="590" y="457" text-anchor="middle" class="small">If H_ms == 0: copies I_d directly (zero flow cost)</text>
+
+  <!-- Column C: YOLO + Evaluation Separation -->
+  <rect x="800" y="256" width="350" height="224" rx="8" fill="#FFFFFF" stroke="#1B365D" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="800" y="256" width="350" height="30" rx="8" fill="#1B365D"/>
+  <rect x="800" y="274" width="350" height="12" fill="#1B365D"/>
+  <text x="814" y="276" class="box-title-w">3. Unannotated Scoring &amp; HUD Composition</text>
+  <rect x="814" y="298" width="322" height="72" rx="6" fill="#FEF2F2" stroke="#FCA5A5"/>
+  <text x="826" y="316" class="badge" fill="#991B1B">BEFORE OVERLAYS: RAW BGR SCORING</text>
+  <text x="826" y="333" class="box-sub">• Triplet {I_p, I_d, I_r, I_hat} -&gt; TrialRecorder</text>
+  <text x="826" y="350" class="box-sub">• FP64 MAE, PSNR, 11x11 SSIM (&lt;=2 sets/s)</text>
+  <text x="826" y="365" class="small">• Retains worse-prediction cases honestly</text>
+
+  <rect x="814" y="382" width="322" height="86" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="826" y="400" class="badge" fill="#1B365D">FOR DISPLAY ONLY: YOLO &amp; COMPOSITE</text>
+  <text x="826" y="417" class="box-sub">• YOLOv8n runs on I_d (Compare + method!=off)</text>
+  <text x="826" y="434" class="box-sub">• 4 views: delayed / predicted / reference / compare</text>
+  <text x="826" y="451" class="box-sub">• Post-inference is_current() gate -&gt; WebRTC</text>
+
+  <!-- Arrows connecting pipeline -->
+  <path d="M 281 196 L 281 240 L 180 240 L 180 254" stroke="#2E6DA4" stroke-width="2" fill="none" marker-end="url(#arr-navy)"/>
+  <path d="M 471 196 L 471 236 L 230 236 L 230 254" stroke="#0D9488" stroke-width="2" fill="none" marker-end="url(#arr-teal)"/>
+  <path d="M 471 236 L 590 236 L 590 254" stroke="#0D9488" stroke-width="2" fill="none" marker-end="url(#arr-teal)"/>
+  <path d="M 917 196 L 917 254" stroke="#DC2626" stroke-width="2" stroke-dasharray="5,3" fill="none" marker-end="url(#arr-red)"/>
+  <line x1="380" y1="368" x2="413" y2="368" stroke="#2E6DA4" stroke-width="2.2" marker-end="url(#arr-navy)"/>
+  <line x1="765" y1="368" x2="798" y2="368" stroke="#0D9488" stroke-width="2.2" marker-end="url(#arr-teal)"/>
+
+  <!-- Bottom Invariant Bar -->
+  <rect x="30" y="504" width="1120" height="94" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/>
+  <text x="48" y="526" class="sec-title" fill="#92400E">SCIENTIFIC INTEGRITY &amp; CAUSALITY INVARIANTS VERIFIED IN UNIT TESTS (test_research.py &amp; test_benchmark_prediction.py)</text>
+  <text x="48" y="546" class="box-sub">1. Zero Future Leakage: F_bwd uses strictly (I_p, I_d) with t_p &lt; t_d &lt;= t_r - D/1000; I_r is never passed to RAFT, Farneback, or YOLO.</text>
+  <text x="48" y="564" class="box-sub">2. Reset-Safe Publication: If history resets or delay/method reconfigures mid-inference, is_current() rejects the output ('stale-or-reset').</text>
+  <text x="48" y="582" class="box-sub">3. Honest Failure Mode: In 'predicted' view, if flow fails or buffers, pipeline emits None (no fallback to I_r or black frame driving).</text>
+</svg>

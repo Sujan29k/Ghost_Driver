@@ -1,0 +1,24 @@
+flowchart TB
+  subgraph NodeA["NODE A: Operator Workstation (macOS / Linux / Windows)"]
+    UI["React 19 Cockpit (Vite 8, Zustand 5)\n20 Hz Controls, WebRTC HUD, ResearchPanel"]
+    HUB["Express 4 + Socket.IO 4 Safety Hub (:4000)\ntimingSafeEqual Auth, 1:1 Ownership, 100 ms Watchdog"]
+    CF["Cloudflare Quick Tunnel (cloudflared)\nHTTPS/WSS Signaling Only"]
+    UI <-->|"Local WS / Proxy"| HUB
+    HUB <-->|"localhost:4000"| CF
+  end
+
+  subgraph WAN["Wide-Area Network / NAT Boundary"]
+    MEDIA["WebRTC SRTP Media Plane\nDirect P2P (STUN) or External TURN Relay"]
+    SIG["TLS 1.3 / WSS Control & Signaling Plane"]
+  end
+
+  subgraph NodeB["NODE B: Remote GPU Simulation Host (Windows / Linux)"]
+    BRIDGE["Unified Python CARLA Bridge (bridge.py)\naiortc, ControlState, ComparisonPipeline, YOLO, RAFT-Small, ResearchController"]
+    CARLA["CARLA v0.9.15 / v0.9.16 (Async Rendered)\nEgo Tesla Model 3, RGB 640x360, Safety Sensors, Traffic, Scenarios"]
+    BRIDGE <-->|"Private localhost:2000 / TM :8000"| CARLA
+  end
+
+  CF <--> SIG
+  SIG <--> BRIDGE
+  BRIDGE --> MEDIA
+  MEDIA --> UI

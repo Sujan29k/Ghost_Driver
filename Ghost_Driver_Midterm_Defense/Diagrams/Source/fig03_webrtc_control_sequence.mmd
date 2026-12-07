@@ -1,0 +1,26 @@
+sequenceDiagram
+  participant D as React Dashboard
+  participant H as Node Safety Hub (:4000)
+  participant B as Python CARLA Bridge
+  participant C as CARLA Simulator
+
+  B->>H: WSS auth (SENDER_TOKEN) + rtc:config + vehicle:join(researchVersion:1)
+  B->>C: validate_versions, spawn ego(brake=1), traffic, RGB + safety sensors
+  B->>H: vehicle:status (5 Hz: loading-models -> ready)
+  D->>H: WS auth (DASHBOARD_TOKEN) + rtc:config + vehicle:connect (1:1 latch)
+  D->>H: stream:request {vehicleId, relayOnly}
+  H->>B: stream:start {sessionId, relayOnly}
+  B-->>D: webrtc:offer / answer / ICE (via hub, session-scoped)
+  B->>D: WebRTC SRTP Video (bgr24 @ 90 kHz PTS)
+  D->>H: stream:ready (1 Hz decoded-frame heartbeat + WebRTC stats)
+  D->>H: research:command {mode: AUTONOMOUS}
+  H->>B: research:apply {commandId, expectedGeneration} (8 s timeout)
+  B->>C: tm.set_path(300 m) + set_autopilot(True, 8000)
+  B-->>H: ack {success:true, state} -> research:state to D
+  loop 10 Hz while stream:ready fresh
+    H->>B: vehicle:supervise (750 ms watchdog)
+  end
+  B-->>D: TAKEOVER_REQUESTED (TM off, brake=1) + research:notice
+  D->>H: research:command {mode: MANUAL} -> 20 Hz control:direct
+  H->>B: control:apply {commandId, throttle, brake, steer}
+  D->>H: Space / control:emergency -> safetyEpoch++ & generation++ (latched brake=1)
