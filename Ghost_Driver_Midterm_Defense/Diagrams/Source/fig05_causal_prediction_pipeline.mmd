@@ -1,0 +1,10 @@
+flowchart LR
+  H["FrameHistory (<=90f, <=128MiB)\nCutoff t_d <= t_r - D/1000"]
+  H -->|"Causal pair (I_p, I_d)"| FLOW["Backward Flow Estimator\nRAFT-Small (6 iters) / Farneback"]
+  FLOW -->|"F_bwd (FP32)"| WARP["warp_flow()\ns=0.7, d_max=80px, cv2.remap"]
+  H -->|"I_d"| WARP
+  WARP -->|"Raw I_hat"| SCORE["TrialRecorder Async Scoring\nFP64 MAE / PSNR / SSIM vs I_r"]
+  H -->|"I_r (scoring/display only)"| SCORE
+  H -->|"I_d (Compare mode only)"| YOLO["YOLOv8n Road-User Boxes"]
+  YOLO --> COMP["Composite HUD + is_current() -> WebRTC"]
+  WARP --> COMP

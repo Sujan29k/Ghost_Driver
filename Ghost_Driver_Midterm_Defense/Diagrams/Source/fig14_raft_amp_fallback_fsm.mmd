@@ -1,0 +1,11 @@
+flowchart TD
+  REQ["AI_PRECISION in {auto, fp16, fp32}"] --> CHK{"CUDA & SM >= 7.0 & autocast?"}
+  CHK -->|"No or fp32"| FP32["FP32 Mode (amp=False, yolo_half=False)"]
+  CHK -->|"Yes & auto/fp16"| AMP["Mixed FP16 (RAFT selective AMP, YOLO half=True)"]
+  AMP --> RUN["RAFT _infer_once(use_amp=True)"]
+  RUN -->|"Finite flow"| OK["consec_fail=0 -> FP32 warp_flow()"]
+  RUN -->|"NaN/Inf/Error"| RETRY["consec_fail++ -> Retry FP32 on same frame"]
+  RETRY -->|"FP32 also fails"| INV["invalid_predictions++ (no zero-flow)"]
+  RETRY --> CB{"consec_fail >= 3?"}
+  CB -->|"Yes"| TRIP["Trip Circuit Breaker -> Permanent FP32"]
+  CB -->|"No"| AMP

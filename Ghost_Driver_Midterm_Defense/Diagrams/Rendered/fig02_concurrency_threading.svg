@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="620" viewBox="0 0 1180 620">
+  <title>CARLA Sender Multi-Threaded Concurrency and Isolation Model</title>
+  <defs>
+    <style>
+      .title { font-family: "Segoe UI", Arial, sans-serif; font-size: 20px; font-weight: 700; fill: #0F172A; }
+      .subtitle { font-family: "Segoe UI", Arial, sans-serif; font-size: 12.5px; fill: #475569; }
+      .sec-title { font-family: "Segoe UI", Arial, sans-serif; font-size: 13.5px; font-weight: 700; fill: #1B365D; }
+      .box-title { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #0F172A; }
+      .box-title-w { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #FFFFFF; }
+      .box-sub { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; fill: #334155; }
+      .box-sub-w { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; fill: #E2E8F0; }
+      .mono { font-family: Consolas, "Courier New", monospace; font-size: 10.5px; fill: #1E293B; }
+      .mono-w { font-family: Consolas, "Courier New", monospace; font-size: 10.5px; fill: #F1F5F9; }
+      .edge-lbl { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5px; font-weight: 600; fill: #1E293B; }
+      .badge { font-family: "Segoe UI", Arial, sans-serif; font-size: 10px; font-weight: 700; }
+      .small { font-family: "Segoe UI", Arial, sans-serif; font-size: 10px; fill: #475569; }
+    </style>
+    <marker id="arr-navy" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1B365D"/>
+    </marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
+    </marker>
+    <filter id="shadow" x="-3%" y="-3%" width="106%" height="108%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+  <rect width="1180" height="620" fill="#FFFFFF"/>
+
+  <text x="30" y="36" class="title">CARLA Sender Multi-Threaded Concurrency &amp; Real-Time Isolation Architecture</text>
+  <text x="30" y="56" class="subtitle">Verified from carla-service/bridge.py &amp; recording.py — isolates 20 Hz safety actuation from AI inference, CARLA RPCs, and disk I/O</text>
+
+  <!-- Shared Lock/Memory Bus -->
+  <rect x="30" y="84" width="1120" height="72" rx="8" fill="#EFF6FF" stroke="#2E6DA4" stroke-width="1.8"/>
+  <text x="48" y="106" class="sec-title">SHARED THREAD-SAFE SYNCHRONIZATION PRIMITIVES &amp; BOUNDED BUFFERS</text>
+  <rect x="48" y="116" width="205" height="30" rx="5" fill="#FFFFFF" stroke="#93C5FD"/>
+  <text x="150" y="135" text-anchor="middle" class="mono">image_lock + latest{}</text>
+  <rect x="266" y="116" width="225" height="30" rx="5" fill="#FFFFFF" stroke="#93C5FD"/>
+  <text x="378" y="135" text-anchor="middle" class="mono">FrameHistory (90f / 128MiB)</text>
+  <rect x="504" y="116" width="205" height="30" rx="5" fill="#FFFFFF" stroke="#93C5FD"/>
+  <text x="606" y="135" text-anchor="middle" class="mono">ControlState.lock (RLock)</text>
+  <rect x="722" y="116" width="205" height="30" rx="5" fill="#FFFFFF" stroke="#93C5FD"/>
+  <text x="824" y="135" text-anchor="middle" class="mono">actuation_lock (RLock)</text>
+  <rect x="940" y="116" width="194" height="30" rx="5" fill="#FFFFFF" stroke="#93C5FD"/>
+  <text x="1037" y="135" text-anchor="middle" class="mono">operations Q (max=8)</text>
+
+  <!-- 6 Execution Context Cards (2 rows x 3 cols) -->
+  <!-- Card 1: Main Asyncio Loop -->
+  <rect x="30" y="186" width="356" height="190" rx="8" fill="#FFFFFF" stroke="#1B365D" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="30" y="186" width="356" height="32" rx="8" fill="#1B365D"/>
+  <rect x="30" y="206" width="356" height="12" fill="#1B365D"/>
+  <text x="44" y="207" class="box-title-w">1. Main Asyncio Event Loop (bridge.py)</text>
+  <text x="44" y="236" class="badge" fill="#2E6DA4">CADENCE: Event-driven | 5 Hz status | 100 Hz track poll</text>
+  <text x="44" y="256" class="box-sub">• Socket.IO AsyncClient (TLS + certifi CA bundle)</text>
+  <text x="44" y="274" class="box-sub">• Emits vehicle:status &amp; vehicle:telemetry every 200 ms</text>
+  <text x="44" y="292" class="box-sub">• aiortc RTCPeerConnection + CameraTrack.recv()</text>
+  <text x="44" y="310" class="box-sub">• Enforces 2.0 s freshness + epoch/revision currency</text>
+  <text x="44" y="328" class="box-sub">• Enqueues research:apply onto operations Q (7 s wait)</text>
+  <text x="44" y="354" class="mono" fill="#0F766E">Invariant: Zero blocking CPU/GPU/disk calls on loop</text>
+
+  <!-- Card 2: CARLA Sensor Callback -->
+  <rect x="412" y="186" width="356" height="190" rx="8" fill="#FFFFFF" stroke="#0D9488" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="412" y="186" width="356" height="32" rx="8" fill="#0D9488"/>
+  <rect x="412" y="206" width="356" height="12" fill="#0D9488"/>
+  <text x="426" y="207" class="box-title-w">2. CARLA Sensor Callback Thread(s)</text>
+  <text x="426" y="236" class="badge" fill="#0F766E">CADENCE: 30 Hz RGB camera + async safety sensors</text>
+  <text x="426" y="256" class="box-sub">• on_image(): wraps BGRA frame into Observation</text>
+  <text x="426" y="274" class="box-sub">• Appends to FrameHistory (evicts oldest; resets &gt;1 s gap)</text>
+  <text x="426" y="292" class="box-sub">• Overwrites latest['image'] (latest-only, zero backlog)</text>
+  <text x="426" y="310" class="box-sub">• Collision, Lane Invasion, Obstacle (0.2 s) callbacks</text>
+  <text x="426" y="328" class="box-sub">• Updates atomic flags + enqueues recorder events</text>
+  <text x="426" y="354" class="mono" fill="#0F766E">Invariant: O(1) lock hold; never runs AI or encoding</text>
+
+  <!-- Card 3: carla-controls Thread -->
+  <rect x="794" y="186" width="356" height="190" rx="8" fill="#FFFFFF" stroke="#DC2626" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="794" y="186" width="356" height="32" rx="8" fill="#DC2626"/>
+  <rect x="794" y="206" width="356" height="12" fill="#DC2626"/>
+  <text x="808" y="207" class="box-title-w">3. carla-controls Thread (Safety-Critical)</text>
+  <text x="808" y="236" class="badge" fill="#B91C1C">CADENCE: Fixed 20 Hz (50 ms sleep interval)</text>
+  <text x="808" y="256" class="box-sub">• Checks 2.0 s raw &amp; processed video freshness gate</text>
+  <text x="808" y="274" class="box-sub">• Enforces 750 ms manual &amp; supervision watchdogs</text>
+  <text x="808" y="292" class="box-sub">• Evaluates 7-rule TakeoverPolicy during AUTONOMOUS</text>
+  <text x="808" y="310" class="box-sub">• Writes CARLA VehicleControl ONLY in manual/stopped</text>
+  <text x="808" y="328" class="box-sub">• Reads world snapshot + logs 20 Hz telemetry</text>
+  <text x="808" y="354" class="mono" fill="#B91C1C">Invariant: Never starved by YOLO/RAFT or disk I/O</text>
+
+  <!-- Card 4: yolo-inference Thread -->
+  <rect x="30" y="406" width="356" height="190" rx="8" fill="#FFFFFF" stroke="#2E6DA4" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="30" y="406" width="356" height="32" rx="8" fill="#2E6DA4"/>
+  <rect x="30" y="426" width="356" height="12" fill="#2E6DA4"/>
+  <text x="44" y="427" class="box-title-w">4. yolo-inference Thread (Edge AI Worker)</text>
+  <text x="44" y="456" class="badge" fill="#1D4ED8">CADENCE: Up to --ai-fps (default 30 Hz, max 60 Hz)</text>
+  <text x="44" y="476" class="box-sub">• Pulls newest frame only (skips stale intermediate frames)</text>
+  <text x="44" y="494" class="box-sub">• Runs ComparisonPipeline: causal (p, d) selection</text>
+  <text x="44" y="512" class="box-sub">• Executes RAFT-Small (6 iters) or Farneback + warp_flow</text>
+  <text x="44" y="530" class="box-sub">• Runs YOLOv8n on delayed frame (Compare mode only)</text>
+  <text x="44" y="548" class="box-sub">• Post-inference is_current() discards reset-raced output</text>
+  <text x="44" y="574" class="mono" fill="#1D4ED8">Invariant: Stalled AI trips 2 s watchdog -> latches brake</text>
+
+  <!-- Card 5: research-operations Thread -->
+  <rect x="412" y="406" width="356" height="190" rx="8" fill="#FFFFFF" stroke="#7C3AED" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="412" y="406" width="356" height="32" rx="8" fill="#6D28D9"/>
+  <rect x="412" y="426" width="356" height="12" fill="#6D28D9"/>
+  <text x="426" y="427" class="box-title-w">5. research-operations Thread (RPC Worker)</text>
+  <text x="426" y="456" class="badge" fill="#6D28D9">BOUND: queue.Queue(maxsize=8) | 100 ms poll</text>
+  <text x="426" y="476" class="box-sub">• Serializes all 8 research:apply actions off event loop</text>
+  <text x="426" y="494" class="box-sub">• Captures expectedGeneration at enqueue time</text>
+  <text x="426" y="512" class="box-sub">• Coordinates Traffic Manager, RoutePlanner, Scenarios</text>
+  <text x="426" y="530" class="box-sub">• Re-verifies generation post-RPC before acking state</text>
+  <text x="426" y="548" class="box-sub">• Resolves asyncio Future via call_soon_threadsafe()</text>
+  <text x="426" y="574" class="mono" fill="#6D28D9">Invariant: Safety stop cancels any in-flight transition</text>
+
+  <!-- Card 6: trial-writer Thread -->
+  <rect x="794" y="406" width="356" height="190" rx="8" fill="#FFFFFF" stroke="#D97706" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="794" y="406" width="356" height="32" rx="8" fill="#B45309"/>
+  <rect x="794" y="426" width="356" height="12" fill="#B45309"/>
+  <text x="808" y="427" class="box-title-w">6. trial-writer Thread (recording.py)</text>
+  <text x="808" y="456" class="badge" fill="#B45309">BOUNDS: events Q=2048 | samples Q=4 | &lt;=2 sets/s</text>
+  <text x="808" y="476" class="box-sub">• Non-blocking put_nowait(); counts dropped records</text>
+  <text x="808" y="494" class="box-sub">• Computes FP64 MAE, PSNR &amp; 11x11 Gaussian SSIM</text>
+  <text x="808" y="512" class="box-sub">• Streams events.jsonl (flushed every loop iteration)</text>
+  <text x="808" y="530" class="box-sub">• Saves compressed raw BGR triplets (frames-XXXXXX.npz)</text>
+  <text x="808" y="548" class="box-sub">• Writes final manifest.json deltas on stop (10 s join)</text>
+  <text x="808" y="574" class="mono" fill="#B45309">Invariant: Drops jobs rather than backpressuring loops</text>
+
+  <!-- Connectors to shared bus -->
+  <line x1="208" y1="186" x2="208" y2="158" stroke="#1B365D" stroke-width="1.8" marker-start="url(#arr-navy)" marker-end="url(#arr-navy)"/>
+  <line x1="590" y1="186" x2="590" y2="158" stroke="#0D9488" stroke-width="1.8" marker-end="url(#arr-teal)"/>
+  <line x1="824" y1="186" x2="824" y2="158" stroke="#DC2626" stroke-width="1.8" marker-start="url(#arr-red)" marker-end="url(#arr-red)"/>
+  <line x1="208" y1="406" x2="208" y2="378" stroke="#2E6DA4" stroke-width="1.8" marker-end="url(#arr-navy)"/>
+  <line x1="590" y1="406" x2="590" y2="378" stroke="#6D28D9" stroke-width="1.8" marker-start="url(#arr-slate)" marker-end="url(#arr-slate)"/>
+  <line x1="972" y1="406" x2="972" y2="378" stroke="#B45309" stroke-width="1.8" marker-start="url(#arr-amber)"/>
+</svg>

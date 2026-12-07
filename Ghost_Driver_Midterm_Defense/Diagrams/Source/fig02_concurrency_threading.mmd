@@ -1,0 +1,10 @@
+flowchart LR
+  CAM["CARLA Sensor Thread\n30 Hz RGB + Safety Sensors"] -->|"O(1) append"| HIST["FrameHistory (90f/128MiB)\n+ latest image_lock"]
+  HIST --> AI["yolo-inference Thread\nRAFT-Small / Farneback + YOLO"]
+  AI -->|"is_current() gated"| LOOP["Main Asyncio Loop\naiortc CameraTrack + 5 Hz Socket.IO"]
+  AI -->|"put_nowait <=2/s"| REC["trial-writer Thread\nQ=2048 ev / 4 npz + MAE/PSNR/SSIM"]
+  LOOP -->|"control:apply / supervise"| CTRL["ControlState (RLock, 750 ms)"]
+  LOOP -->|"research:apply (Q=8)"| OPS["research-operations Thread\nGeneration-fenced RPCs"]
+  CTRL --> ACT["carla-controls Thread (20 Hz)\nTakeoverPolicy + CARLA Actuation"]
+  OPS -->|"actuation_lock"| ACT
+  ACT -->|"20 Hz telemetry"| REC

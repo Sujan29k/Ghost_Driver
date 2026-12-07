@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="560" viewBox="0 0 1160 560">
+  <title>Defense-in-Depth Multi-Layer Safety Watchdogs and Fail-Safe Timing</title>
+  <defs>
+    <style>
+      .title { font-family: "Segoe UI", Arial, sans-serif; font-size: 20px; font-weight: 700; fill: #0F172A; }
+      .subtitle { font-family: "Segoe UI", Arial, sans-serif; font-size: 12.5px; fill: #475569; }
+      .sec-title { font-family: "Segoe UI", Arial, sans-serif; font-size: 13.5px; font-weight: 700; fill: #1B365D; }
+      .box-title { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #0F172A; }
+      .box-title-w { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #FFFFFF; }
+      .box-sub { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; fill: #334155; }
+      .box-sub-w { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; fill: #E2E8F0; }
+      .mono { font-family: Consolas, "Courier New", monospace; font-size: 10.5px; fill: #1E293B; }
+      .mono-w { font-family: Consolas, "Courier New", monospace; font-size: 10.5px; fill: #F1F5F9; }
+      .edge-lbl { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5px; font-weight: 600; fill: #1E293B; }
+      .badge { font-family: "Segoe UI", Arial, sans-serif; font-size: 10px; font-weight: 700; }
+      .small { font-family: "Segoe UI", Arial, sans-serif; font-size: 10px; fill: #475569; }
+    </style>
+    <marker id="arr-navy" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1B365D"/>
+    </marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
+    </marker>
+    <filter id="shadow" x="-3%" y="-3%" width="106%" height="108%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+  <rect width="1160" height="560" fill="#FFFFFF"/>
+
+  <text x="30" y="36" class="title">Defense-in-Depth Safety Watchdogs &amp; Fail-Safe Escalation Timeline</text>
+  <text x="30" y="56" class="subtitle">Verified thresholds across Browser (useWebRTC/useKeyboard), Node Safety Hub (vehicle-hub.js), and Python Sender (control_state.py / bridge.py)</text>
+
+  <!-- Logarithmic-feel Visual Timeline Bar -->
+  <rect x="30" y="80" width="1100" height="454" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+
+  <!-- Column headers -->
+  <rect x="44" y="94" width="248" height="30" rx="5" fill="#1B365D"/>
+  <text x="168" y="114" text-anchor="middle" class="box-title-w">Safety Guard / Layer</text>
+
+  <rect x="302" y="94" width="150" height="30" rx="5" fill="#1B365D"/>
+  <text x="377" y="114" text-anchor="middle" class="box-title-w">Enforced At</text>
+
+  <rect x="462" y="94" width="330" height="30" rx="5" fill="#1B365D"/>
+  <text x="627" y="114" text-anchor="middle" class="box-title-w">Timeout / Threshold (Relative Scale)</text>
+
+  <rect x="802" y="94" width="314" height="30" rx="5" fill="#1B365D"/>
+  <text x="959" y="114" text-anchor="middle" class="box-title-w">Fail-Safe Action &amp; Latch Invariant</text>
+
+  <rect x="44" y="136" width="1072" height="34" rx="4" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="54" y="157" class="box-title" style="font-size:11.5px">1. Focus / Blur / Visibility Loss</text>
+  <text x="377" y="157" text-anchor="middle" class="box-sub">Frontend Browser</text>
+  <rect x="472" y="144" width="16" height="18" rx="4" fill="#DC2626"/>
+  <text x="496" y="157" class="mono" style="font-weight:700" fill="#DC2626">0 ms (Instant)</text>
+  <text x="812" y="157" class="box-sub">Clears held keys & emits immediate brake=1.0</text>
+
+  <rect x="44" y="174" width="1072" height="34" rx="4" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="54" y="195" class="box-title" style="font-size:11.5px">2. Manual Control Watchdog</text>
+  <text x="377" y="195" text-anchor="middle" class="box-sub">Hub & Python Sender</text>
+  <rect x="472" y="182" width="46" height="18" rx="4" fill="#DC2626"/>
+  <text x="526" y="195" class="mono" style="font-weight:700" fill="#DC2626">750 ms (mono)</text>
+  <text x="812" y="195" class="box-sub">Latches brake=1.0, mode=STOPPED, generation++</text>
+
+  <rect x="44" y="212" width="1072" height="34" rx="4" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="54" y="233" class="box-title" style="font-size:11.5px">3. Autonomy Supervision Pulse</text>
+  <text x="377" y="233" text-anchor="middle" class="box-sub">Hub (10 Hz) -> Sender</text>
+  <rect x="472" y="220" width="46" height="18" rx="4" fill="#DC2626"/>
+  <text x="526" y="233" class="mono" style="font-weight:700" fill="#DC2626">750 ms (mono)</text>
+  <text x="812" y="233" class="box-sub">Disables CARLA TM autopilot + latches brake=1.0</text>
+
+  <rect x="44" y="250" width="1072" height="34" rx="4" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="54" y="271" class="box-title" style="font-size:11.5px">4. Direction-Switch Freshness</text>
+  <text x="377" y="271" text-anchor="middle" class="box-sub">Node Backend Hub</text>
+  <rect x="472" y="258" width="72" height="18" rx="4" fill="#D97706"/>
+  <text x="552" y="271" class="mono" style="font-weight:700" fill="#D97706">1,500 ms</text>
+  <text x="812" y="271" class="box-sub">Blocks Forward/Reverse change if telemetry stale</text>
+
+  <rect x="44" y="288" width="1072" height="34" rx="4" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="54" y="309" class="box-title" style="font-size:11.5px">5. Camera & AI Output Freshness</text>
+  <text x="377" y="309" text-anchor="middle" class="box-sub">Python Sender (x3)</text>
+  <rect x="472" y="296" width="90" height="18" rx="4" fill="#D97706"/>
+  <text x="570" y="309" class="mono" style="font-weight:700" fill="#D97706">2,000 ms (mono)</text>
+  <text x="812" y="309" class="box-sub">Halts CameraTrack, latches brake=1, ready=False</text>
+
+  <rect x="44" y="326" width="1072" height="34" rx="4" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="54" y="347" class="box-title" style="font-size:11.5px">6. Decoded-Frame Stall Guard</text>
+  <text x="377" y="347" text-anchor="middle" class="box-sub">Frontend useWebRTC</text>
+  <rect x="472" y="334" width="122" height="18" rx="4" fill="#2E6DA4"/>
+  <text x="602" y="347" class="mono" style="font-weight:700" fill="#2E6DA4">4,000 ms</text>
+  <text x="812" y="347" class="box-sub">Closes PC, latches stop, 2s/4s/6s retry (max 3)</text>
+
+  <rect x="44" y="364" width="1072" height="34" rx="4" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="54" y="385" class="box-title" style="font-size:11.5px">7. Frame Heartbeat Watchdog</text>
+  <text x="377" y="385" text-anchor="middle" class="box-sub">Node Backend Hub</text>
+  <rect x="472" y="372" width="140" height="18" rx="4" fill="#2E6DA4"/>
+  <text x="620" y="385" class="mono" style="font-weight:700" fill="#2E6DA4">5,000 ms</text>
+  <text x="812" y="385" class="box-sub">Stops stream + latches brake=1 (stream:ready)</text>
+
+  <rect x="44" y="402" width="1072" height="34" rx="4" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="54" y="423" class="box-title" style="font-size:11.5px">8. Provider Status Timeout</text>
+  <text x="377" y="423" text-anchor="middle" class="box-sub">Node Backend Hub</text>
+  <rect x="472" y="410" width="156" height="18" rx="4" fill="#0D9488"/>
+  <text x="636" y="423" class="mono" style="font-weight:700" fill="#0D9488">6,000 ms</text>
+  <text x="812" y="423" class="box-sub">Drops vehicle, releases owner, sends re-register</text>
+
+  <rect x="44" y="440" width="1072" height="34" rx="4" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="54" y="461" class="box-title" style="font-size:11.5px">9. Research RPC Ack Timeout</text>
+  <text x="377" y="461" text-anchor="middle" class="box-sub">Sender (7s) / Hub (8s)</text>
+  <rect x="472" y="448" width="178" height="18" rx="4" fill="#6D28D9"/>
+  <text x="658" y="461" class="mono" style="font-weight:700" fill="#6D28D9">7,000 / 8,000 ms</text>
+  <text x="812" y="461" class="box-sub">Rejects pending op + latches full brake</text>
+
+  <rect x="44" y="478" width="1072" height="34" rx="4" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="54" y="499" class="box-title" style="font-size:11.5px">10. WebRTC Setup Negotiation</text>
+  <text x="377" y="499" text-anchor="middle" class="box-sub">Hub & Browser</text>
+  <rect x="472" y="486" width="224" height="18" rx="4" fill="#475569"/>
+  <text x="704" y="499" class="mono" style="font-weight:700" fill="#475569">45,000 ms</text>
+  <text x="812" y="499" class="box-sub">Aborts pending session & latches stop</text>
+
+  <text x="54" y="525" class="small">Structural Invariants: (1) Zero Auto-Resume on reconnect/video retry; (2) safetyEpoch &amp; generation++ cancel late acks; (3) Telemetry can never unlatch a stop.</text>
+</svg>

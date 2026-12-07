@@ -1,0 +1,14 @@
+stateDiagram-v2
+  [*] --> STOPPED: Vehicle join / connect / reset
+  STOPPED --> MANUAL: Acked MANUAL (fresh video)
+  MANUAL --> STOPPED: Stop / 750ms timeout / disconnect / config
+  STOPPED --> AUTONOMOUS: Acked AUTONOMOUS (7 preconditions met)
+  AUTONOMOUS --> STOPPED: Route complete / 750ms supervision timeout
+  AUTONOMOUS --> MANUAL: Operator Take Manual (logs operator trigger)
+  AUTONOMOUS --> TAKEOVER_REQUESTED: 7-rule TakeoverPolicy trigger (TM off, brake=1)
+  TAKEOVER_REQUESTED --> MANUAL: Explicit Take Manual (logs acknowledged)
+  MANUAL --> EMERGENCY_STOP: Space / E-Stop (safetyEpoch++, generation++)
+  AUTONOMOUS --> EMERGENCY_STOP: Space / E-Stop
+  TAKEOVER_REQUESTED --> EMERGENCY_STOP: Space / E-Stop
+  EMERGENCY_STOP --> MANUAL: Explicit acked MANUAL
+  EMERGENCY_STOP --> AUTONOMOUS: Explicit acked AUTONOMOUS (all preconditions)

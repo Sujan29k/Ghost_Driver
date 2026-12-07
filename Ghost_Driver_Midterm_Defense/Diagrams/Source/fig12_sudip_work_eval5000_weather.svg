@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="560" viewBox="0 0 1180 560">
+  <title>Large-Scale Offline Evaluation Across Six Weathers</title>
+  <defs>
+    <style>
+      .title { font-family: "Segoe UI", Arial, sans-serif; font-size: 19px; font-weight: 700; fill: #0F172A; }
+      .subtitle { font-family: "Segoe UI", Arial, sans-serif; font-size: 12px; fill: #475569; }
+      .panel-title { font-family: "Segoe UI", Arial, sans-serif; font-size: 13.5px; font-weight: 700; fill: #1B365D; }
+      .axis-lbl { font-family: "Segoe UI", Arial, sans-serif; font-size: 11.5px; font-weight: 600; fill: #334155; }
+      .tick { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5px; fill: #475569; }
+      .legend { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; fill: #1E293B; }
+      .anno { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5px; font-weight: 700; }
+      .mono { font-family: Consolas, "Courier New", monospace; font-size: 10px; fill: #334155; }
+    </style>
+  </defs>
+  <rect width="1180" height="560" fill="#FFFFFF"/>
+  <text x="30" y="34" class="title">Historical Offline Benchmark Across Six CARLA Weather Conditions (eval_5000_final, N = 28,877 Pairs)</text>
+  <text x="30" y="54" class="subtitle">Provenance: git branch origin/sudip-work (00d414e) — stepwise warp, damping=1.0, raft_iters=20, stride=3 (NOT live main/ research-platform trials)</text>
+  <rect x="78" y="102" width="482" height="173" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="319.0" y="90" text-anchor="middle" class="panel-title">(a) 200 ms Horizon — Mean SSIM by Weather</text>
+  <line x1="78" y1="275.0" x2="560" y2="275.0" stroke="#E2E8F0"/>
+  <text x="71" y="279.0" text-anchor="end" class="tick">0.60</text>
+  <line x1="78" y1="226.9" x2="560" y2="226.9" stroke="#E2E8F0"/>
+  <text x="71" y="230.9" text-anchor="end" class="tick">0.70</text>
+  <line x1="78" y1="178.9" x2="560" y2="178.9" stroke="#E2E8F0"/>
+  <text x="71" y="182.9" text-anchor="end" class="tick">0.80</text>
+  <line x1="78" y1="130.8" x2="560" y2="130.8" stroke="#E2E8F0"/>
+  <text x="71" y="134.8" text-anchor="end" class="tick">0.90</text>
+  <text x="30" y="188.5" text-anchor="middle" class="axis-lbl" transform="rotate(-90 30 188.5)">SSIM</text>
+  <text x="118.2" y="292" text-anchor="middle" class="tick" style="font-weight:600">Clear Traffic</text>
+  <rect x="88.2" y="195.2" width="18" height="79.8" rx="2" fill="#64748B"/>
+  <text x="97.2" y="191.2" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">0.77</text>
+  <rect x="109.2" y="149.6" width="18" height="125.4" rx="2" fill="#2E6DA4"/>
+  <text x="118.2" y="145.6" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">0.86</text>
+  <rect x="130.2" y="148.6" width="18" height="126.4" rx="2" fill="#0D9488"/>
+  <text x="139.2" y="144.6" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">0.86</text>
+  <text x="198.5" y="292" text-anchor="middle" class="tick" style="font-weight:600">Heavy Rain</text>
+  <rect x="168.5" y="173.6" width="18" height="101.4" rx="2" fill="#64748B"/>
+  <text x="177.5" y="169.6" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">0.81</text>
+  <rect x="189.5" y="140.9" width="18" height="134.1" rx="2" fill="#2E6DA4"/>
+  <text x="198.5" y="136.9" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">0.88</text>
+  <rect x="210.5" y="139.5" width="18" height="135.5" rx="2" fill="#0D9488"/>
+  <text x="219.5" y="135.5" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">0.88</text>
+  <text x="278.8" y="292" text-anchor="middle" class="tick" style="font-weight:600">Dust Sunset</text>
+  <rect x="248.8" y="149.1" width="18" height="125.9" rx="2" fill="#64748B"/>
+  <text x="257.8" y="145.1" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">0.86</text>
+  <rect x="269.8" y="128.4" width="18" height="146.6" rx="2" fill="#2E6DA4"/>
+  <text x="278.8" y="124.4" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">0.91</text>
+  <rect x="290.8" y="121.2" width="18" height="153.8" rx="2" fill="#0D9488"/>
+  <text x="299.8" y="117.2" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">0.92</text>
+  <text x="359.2" y="292" text-anchor="middle" class="tick" style="font-weight:600">Fog Night</text>
+  <rect x="329.2" y="152.5" width="18" height="122.5" rx="2" fill="#64748B"/>
+  <text x="338.2" y="148.5" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">0.85</text>
+  <rect x="350.2" y="139.0" width="18" height="136.0" rx="2" fill="#2E6DA4"/>
+  <text x="359.2" y="135.0" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">0.88</text>
+  <rect x="371.2" y="127.5" width="18" height="147.5" rx="2" fill="#0D9488"/>
+  <text x="380.2" y="123.5" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">0.91</text>
+  <text x="439.5" y="292" text-anchor="middle" class="tick" style="font-weight:600">Night Rain</text>
+  <rect x="409.5" y="226.5" width="18" height="48.5" rx="2" fill="#64748B"/>
+  <text x="418.5" y="222.5" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">0.70</text>
+  <rect x="430.5" y="186.6" width="18" height="88.4" rx="2" fill="#2E6DA4"/>
+  <text x="439.5" y="182.6" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">0.78</text>
+  <rect x="451.5" y="180.8" width="18" height="94.2" rx="2" fill="#0D9488"/>
+  <text x="460.5" y="176.8" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">0.80</text>
+  <text x="519.8" y="292" text-anchor="middle" class="tick" style="font-weight:600">Storm</text>
+  <rect x="489.8" y="185.6" width="18" height="89.4" rx="2" fill="#64748B"/>
+  <text x="498.8" y="181.6" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">0.79</text>
+  <rect x="510.8" y="163.0" width="18" height="112.0" rx="2" fill="#2E6DA4"/>
+  <text x="519.8" y="159.0" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">0.83</text>
+  <rect x="531.8" y="155.3" width="18" height="119.7" rx="2" fill="#0D9488"/>
+  <text x="540.8" y="151.3" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">0.85</text>
+  <rect x="658" y="102" width="482" height="173" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="899.0" y="90" text-anchor="middle" class="panel-title">(b) 800 ms Horizon — Mean SSIM by Weather</text>
+  <line x1="658" y1="275.0" x2="1140" y2="275.0" stroke="#E2E8F0"/>
+  <text x="651" y="279.0" text-anchor="end" class="tick">0.60</text>
+  <line x1="658" y1="226.9" x2="1140" y2="226.9" stroke="#E2E8F0"/>
+  <text x="651" y="230.9" text-anchor="end" class="tick">0.70</text>
+  <line x1="658" y1="178.9" x2="1140" y2="178.9" stroke="#E2E8F0"/>
+  <text x="651" y="182.9" text-anchor="end" class="tick">0.80</text>
+  <line x1="658" y1="130.8" x2="1140" y2="130.8" stroke="#E2E8F0"/>
+  <text x="651" y="134.8" text-anchor="end" class="tick">0.90</text>
+  <text x="610" y="188.5" text-anchor="middle" class="axis-lbl" transform="rotate(-90 610 188.5)">SSIM</text>
+  <text x="698.2" y="292" text-anchor="middle" class="tick" style="font-weight:600">Clear Traffic</text>
+  <rect x="668.2" y="222.1" width="18" height="52.9" rx="2" fill="#64748B"/>
+  <text x="677.2" y="218.1" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">0.71</text>
+  <rect x="689.2" y="194.3" width="18" height="80.7" rx="2" fill="#2E6DA4"/>
+  <text x="698.2" y="190.3" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">0.77</text>
+  <rect x="710.2" y="196.7" width="18" height="78.3" rx="2" fill="#0D9488"/>
+  <text x="719.2" y="192.7" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">0.76</text>
+  <text x="778.5" y="292" text-anchor="middle" class="tick" style="font-weight:600">Heavy Rain</text>
+  <rect x="748.5" y="192.8" width="18" height="82.2" rx="2" fill="#64748B"/>
+  <text x="757.5" y="188.8" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">0.77</text>
+  <rect x="769.5" y="168.8" width="18" height="106.2" rx="2" fill="#2E6DA4"/>
+  <text x="778.5" y="164.8" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">0.82</text>
+  <rect x="790.5" y="169.3" width="18" height="105.7" rx="2" fill="#0D9488"/>
+  <text x="799.5" y="165.3" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">0.82</text>
+  <text x="858.8" y="292" text-anchor="middle" class="tick" style="font-weight:600">Dust Sunset</text>
+  <rect x="828.8" y="162.6" width="18" height="112.5" rx="2" fill="#64748B"/>
+  <text x="837.8" y="158.6" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">0.83</text>
+  <rect x="849.8" y="145.7" width="18" height="129.3" rx="2" fill="#2E6DA4"/>
+  <text x="858.8" y="141.7" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">0.87</text>
+  <rect x="870.8" y="140.0" width="18" height="135.0" rx="2" fill="#0D9488"/>
+  <text x="879.8" y="136.0" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">0.88</text>
+  <text x="939.2" y="292" text-anchor="middle" class="tick" style="font-weight:600">Fog Night</text>
+  <rect x="909.2" y="169.8" width="18" height="105.2" rx="2" fill="#64748B"/>
+  <text x="918.2" y="165.8" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">0.82</text>
+  <rect x="930.2" y="157.3" width="18" height="117.7" rx="2" fill="#2E6DA4"/>
+  <text x="939.2" y="153.3" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">0.84</text>
+  <rect x="951.2" y="145.7" width="18" height="129.3" rx="2" fill="#0D9488"/>
+  <text x="960.2" y="141.7" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">0.87</text>
+  <text x="1019.5" y="292" text-anchor="middle" class="tick" style="font-weight:600">Night Rain</text>
+  <rect x="989.5" y="262.0" width="18" height="13.0" rx="2" fill="#64748B"/>
+  <text x="998.5" y="258.0" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">0.63</text>
+  <rect x="1010.5" y="231.3" width="18" height="43.7" rx="2" fill="#2E6DA4"/>
+  <text x="1019.5" y="227.3" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">0.69</text>
+  <rect x="1031.5" y="228.9" width="18" height="46.1" rx="2" fill="#0D9488"/>
+  <text x="1040.5" y="224.9" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">0.70</text>
+  <text x="1099.8" y="292" text-anchor="middle" class="tick" style="font-weight:600">Storm</text>
+  <rect x="1069.8" y="202.4" width="18" height="72.6" rx="2" fill="#64748B"/>
+  <text x="1078.8" y="198.4" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">0.75</text>
+  <rect x="1090.8" y="179.4" width="18" height="95.6" rx="2" fill="#2E6DA4"/>
+  <text x="1099.8" y="175.4" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">0.80</text>
+  <rect x="1111.8" y="175.0" width="18" height="100.0" rx="2" fill="#0D9488"/>
+  <text x="1120.8" y="171.0" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">0.81</text>
+  <rect x="78" y="326" width="482" height="169" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="319.0" y="314" text-anchor="middle" class="panel-title">(c) 200 ms Horizon — Mean PSNR (dB) by Weather</text>
+  <line x1="78" y1="495.0" x2="560" y2="495.0" stroke="#E2E8F0"/>
+  <text x="71" y="499.0" text-anchor="end" class="tick">18.0</text>
+  <line x1="78" y1="448.4" x2="560" y2="448.4" stroke="#E2E8F0"/>
+  <text x="71" y="452.4" text-anchor="end" class="tick">22.0</text>
+  <line x1="78" y1="401.8" x2="560" y2="401.8" stroke="#E2E8F0"/>
+  <text x="71" y="405.8" text-anchor="end" class="tick">26.0</text>
+  <line x1="78" y1="355.1" x2="560" y2="355.1" stroke="#E2E8F0"/>
+  <text x="71" y="359.1" text-anchor="end" class="tick">30.0</text>
+  <text x="30" y="410.5" text-anchor="middle" class="axis-lbl" transform="rotate(-90 30 410.5)">PSNR (dB)</text>
+  <text x="118.2" y="512" text-anchor="middle" class="tick" style="font-weight:600">Clear Traffic</text>
+  <rect x="88.2" y="461.5" width="18" height="33.5" rx="2" fill="#64748B"/>
+  <text x="97.2" y="457.5" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">20.9</text>
+  <rect x="109.2" y="407.2" width="18" height="87.8" rx="2" fill="#2E6DA4"/>
+  <text x="118.2" y="403.2" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">25.5</text>
+  <rect x="130.2" y="418.0" width="18" height="77.0" rx="2" fill="#0D9488"/>
+  <text x="139.2" y="414.0" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">24.6</text>
+  <text x="198.5" y="512" text-anchor="middle" class="tick" style="font-weight:600">Heavy Rain</text>
+  <rect x="168.5" y="407.6" width="18" height="87.4" rx="2" fill="#64748B"/>
+  <text x="177.5" y="403.6" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">25.5</text>
+  <rect x="189.5" y="365.5" width="18" height="129.5" rx="2" fill="#2E6DA4"/>
+  <text x="198.5" y="361.5" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">29.1</text>
+  <rect x="210.5" y="374.4" width="18" height="120.6" rx="2" fill="#0D9488"/>
+  <text x="219.5" y="370.4" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">28.4</text>
+  <text x="278.8" y="512" text-anchor="middle" class="tick" style="font-weight:600">Dust Sunset</text>
+  <rect x="248.8" y="386.0" width="18" height="109.0" rx="2" fill="#64748B"/>
+  <text x="257.8" y="382.0" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">27.4</text>
+  <rect x="269.8" y="349.1" width="18" height="145.9" rx="2" fill="#2E6DA4"/>
+  <text x="278.8" y="345.1" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">30.5</text>
+  <rect x="290.8" y="352.1" width="18" height="142.9" rx="2" fill="#0D9488"/>
+  <text x="299.8" y="348.1" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">30.3</text>
+  <text x="359.2" y="512" text-anchor="middle" class="tick" style="font-weight:600">Fog Night</text>
+  <rect x="329.2" y="366.7" width="18" height="128.3" rx="2" fill="#64748B"/>
+  <text x="338.2" y="362.7" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">29.0</text>
+  <rect x="350.2" y="345.7" width="18" height="149.3" rx="2" fill="#2E6DA4"/>
+  <text x="359.2" y="341.7" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">30.8</text>
+  <rect x="371.2" y="357.6" width="18" height="137.4" rx="2" fill="#0D9488"/>
+  <text x="380.2" y="353.6" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">29.8</text>
+  <text x="439.5" y="512" text-anchor="middle" class="tick" style="font-weight:600">Night Rain</text>
+  <rect x="409.5" y="425.3" width="18" height="69.7" rx="2" fill="#64748B"/>
+  <text x="418.5" y="421.3" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">24.0</text>
+  <rect x="430.5" y="397.6" width="18" height="97.4" rx="2" fill="#2E6DA4"/>
+  <text x="439.5" y="393.6" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">26.4</text>
+  <rect x="451.5" y="402.8" width="18" height="92.2" rx="2" fill="#0D9488"/>
+  <text x="460.5" y="398.8" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">25.9</text>
+  <text x="519.8" y="512" text-anchor="middle" class="tick" style="font-weight:600">Storm</text>
+  <rect x="489.8" y="373.4" width="18" height="121.6" rx="2" fill="#64748B"/>
+  <text x="498.8" y="369.4" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">28.4</text>
+  <rect x="510.8" y="356.2" width="18" height="138.8" rx="2" fill="#2E6DA4"/>
+  <text x="519.8" y="352.2" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">29.9</text>
+  <rect x="531.8" y="352.9" width="18" height="142.1" rx="2" fill="#0D9488"/>
+  <text x="540.8" y="348.9" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">30.2</text>
+  <rect x="658" y="326" width="482" height="169" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="899.0" y="314" text-anchor="middle" class="panel-title">(d) 800 ms Horizon — Mean PSNR (dB) by Weather</text>
+  <line x1="658" y1="495.0" x2="1140" y2="495.0" stroke="#E2E8F0"/>
+  <text x="651" y="499.0" text-anchor="end" class="tick">18.0</text>
+  <line x1="658" y1="448.4" x2="1140" y2="448.4" stroke="#E2E8F0"/>
+  <text x="651" y="452.4" text-anchor="end" class="tick">22.0</text>
+  <line x1="658" y1="401.8" x2="1140" y2="401.8" stroke="#E2E8F0"/>
+  <text x="651" y="405.8" text-anchor="end" class="tick">26.0</text>
+  <line x1="658" y1="355.1" x2="1140" y2="355.1" stroke="#E2E8F0"/>
+  <text x="651" y="359.1" text-anchor="end" class="tick">30.0</text>
+  <text x="610" y="410.5" text-anchor="middle" class="axis-lbl" transform="rotate(-90 610 410.5)">PSNR (dB)</text>
+  <text x="698.2" y="512" text-anchor="middle" class="tick" style="font-weight:600">Clear Traffic</text>
+  <rect x="668.2" y="493.0" width="18" height="2.0" rx="2" fill="#64748B"/>
+  <text x="677.2" y="489.0" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">18.1</text>
+  <rect x="689.2" y="467.1" width="18" height="27.9" rx="2" fill="#2E6DA4"/>
+  <text x="698.2" y="463.1" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">20.4</text>
+  <rect x="710.2" y="479.3" width="18" height="15.7" rx="2" fill="#0D9488"/>
+  <text x="719.2" y="475.3" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">19.4</text>
+  <text x="778.5" y="512" text-anchor="middle" class="tick" style="font-weight:600">Heavy Rain</text>
+  <rect x="748.5" y="438.0" width="18" height="57.0" rx="2" fill="#64748B"/>
+  <text x="757.5" y="434.0" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">22.9</text>
+  <rect x="769.5" y="418.8" width="18" height="76.2" rx="2" fill="#2E6DA4"/>
+  <text x="778.5" y="414.8" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">24.5</text>
+  <rect x="790.5" y="439.2" width="18" height="55.8" rx="2" fill="#0D9488"/>
+  <text x="799.5" y="435.2" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">22.8</text>
+  <text x="858.8" y="512" text-anchor="middle" class="tick" style="font-weight:600">Dust Sunset</text>
+  <rect x="828.8" y="419.9" width="18" height="75.1" rx="2" fill="#64748B"/>
+  <text x="837.8" y="415.9" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">24.4</text>
+  <rect x="849.8" y="401.5" width="18" height="93.5" rx="2" fill="#2E6DA4"/>
+  <text x="858.8" y="397.5" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">26.0</text>
+  <rect x="870.8" y="417.6" width="18" height="77.4" rx="2" fill="#0D9488"/>
+  <text x="879.8" y="413.6" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">24.6</text>
+  <text x="939.2" y="512" text-anchor="middle" class="tick" style="font-weight:600">Fog Night</text>
+  <rect x="909.2" y="416.1" width="18" height="78.9" rx="2" fill="#64748B"/>
+  <text x="918.2" y="412.1" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">24.8</text>
+  <rect x="930.2" y="407.9" width="18" height="87.1" rx="2" fill="#2E6DA4"/>
+  <text x="939.2" y="403.9" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">25.5</text>
+  <rect x="951.2" y="412.0" width="18" height="83.0" rx="2" fill="#0D9488"/>
+  <text x="960.2" y="408.0" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">25.1</text>
+  <text x="1019.5" y="512" text-anchor="middle" class="tick" style="font-weight:600">Night Rain</text>
+  <rect x="989.5" y="462.2" width="18" height="32.8" rx="2" fill="#64748B"/>
+  <text x="998.5" y="458.2" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">20.8</text>
+  <rect x="1010.5" y="450.4" width="18" height="44.6" rx="2" fill="#2E6DA4"/>
+  <text x="1019.5" y="446.4" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">21.8</text>
+  <rect x="1031.5" y="461.2" width="18" height="33.8" rx="2" fill="#0D9488"/>
+  <text x="1040.5" y="457.2" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">20.9</text>
+  <text x="1099.8" y="512" text-anchor="middle" class="tick" style="font-weight:600">Storm</text>
+  <rect x="1069.8" y="404.1" width="18" height="90.9" rx="2" fill="#64748B"/>
+  <text x="1078.8" y="400.1" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#64748B">25.8</text>
+  <rect x="1090.8" y="395.6" width="18" height="99.4" rx="2" fill="#2E6DA4"/>
+  <text x="1099.8" y="391.6" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#2E6DA4">26.5</text>
+  <rect x="1111.8" y="397.1" width="18" height="97.9" rx="2" fill="#0D9488"/>
+  <text x="1120.8" y="393.1" text-anchor="middle" class="tick" style="font-size:8.5px;fill:#0D9488">26.4</text>
+  <rect x="260" y="528" width="16" height="12" rx="2" fill="#64748B"/>
+  <text x="282" y="538" class="legend">Repeat (Delayed Baseline)</text>
+  <rect x="500" y="528" width="16" height="12" rx="2" fill="#2E6DA4"/>
+  <text x="522" y="538" class="legend">Farneback Optical Flow</text>
+  <rect x="740" y="528" width="16" height="12" rx="2" fill="#0D9488"/>
+  <text x="762" y="538" class="legend">RAFT-Small (20 iters)</text>
+</svg>

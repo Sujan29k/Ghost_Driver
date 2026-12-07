@@ -1,0 +1,7 @@
+flowchart TD
+  L0["0 ms: Browser Focus/Blur/Visibility Loss -> Clear keys + brake=1"]
+  L1["750 ms: Dual Manual & Supervision Watchdogs -> TM off + STOPPED + brake=1"]
+  L2["2,000 ms: Sender Camera & AI Freshness Gate -> Halt WebRTC + ready=False + brake=1"]
+  L3["4,000 ms / 5,000 ms: Browser Stall & Hub Frame Heartbeat -> Close PC + latch stop"]
+  L4["6,000 ms / 8,000 ms / 45,000 ms: Provider / Research RPC / WebRTC Setup Timeouts -> Release & Latch"]
+  L0 --> L1 --> L2 --> L3 --> L4
