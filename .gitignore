@@ -62,3 +62,5 @@ frontend/playwright-report/
 /file.txt
 /artifacts/
 /carla-service/recordings/
+
+/carla-service/recordings-archive/
