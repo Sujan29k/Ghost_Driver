@@ -1,0 +1,37 @@
+\chapter{CHALLENGES ACCOMPLISHED}
+
+Building a safety-critical, real-time AI teleoperation system that simultaneously runs an Unreal Engine simulator, two deep neural networks, high-clarity WebRTC video encoding, and a responsive browser cockpit surfaced substantial engineering challenges that were systematically diagnosed and resolved.
+
+\section{Technical Challenges}
+
+\subsection{Multi-Model and Multi-Threaded Concurrency Isolation}
+
+Integrating \texttt{YOLOv8n}, \texttt{RAFT-Small}, CARLA sensor callbacks, Traffic Manager autopilot, and \texttt{aiortc} WebRTC inside a single Python process created severe lock-contention and starvation risks: a slow GPU call or disk flush during trial recording could delay emergency braking by hundreds of milliseconds. This was resolved by isolating execution into six strictly bounded contexts (\texttt{asyncio} loop, CARLA callbacks, 50~Hz \texttt{carla-controls}, \texttt{yolo-inference}, bounded \texttt{research-operations}, and asynchronous \texttt{trial-writer}), keeping lock hold times strictly $O(1)$ pointer swaps and using non-blocking \texttt{put\_nowait()} queues that count dropped log entries rather than backpressuring actuation.
+
+\subsection{Real-Time WebRTC Video Clarity and Encoder Blur}
+
+Even after improving neural warping sharpness, live browser video initially remained noticeably soft. Forensic codec profiling uncovered that \texttt{aiortc} defaults to a hardcoded 500~kbps VP8 bitrate ($0.036$~bits/pixel at $1280\times 360$ @ 30~FPS) with \texttt{libvpx}'s aggressive spatial-temporal denoiser (\texttt{noise-sensitivity=4}, \texttt{qmax=56}), erasing 40.3\% of image sharpness before decoding. Rather than forking third-party \texttt{site-packages}, \texttt{\_configure\_webrtc\_clarity()} in \texttt{bridge.py} cleanly raises default bitrate to 5,000~kbps, prefers hardware-decoded H.264 on \texttt{--codec auto}, and runtime-patches \texttt{Vp8Encoder.encode} to instantiate \texttt{libvpx} with \texttt{noise-sensitivity=0} and \texttt{qmax=42}---recovering $+8.1$ to $+43$ percentage points of codec sharpness and $+5$~dB PSNR.
+
+\subsection{Causal Frame Alignment and Asynchronous Safety Race Conditions}
+
+Two subtle correctness hazards existed in early iterations: (1) late \texttt{research:apply} acknowledgements arriving after an operator pressed emergency stop could inadvertently un-latch brakes, and (2) resetting video delay or experiencing a simulation pause could pair frames across discontinuous timestamps. These were eliminated by introducing monotonic \texttt{safetyEpoch} / \texttt{generation} fencing across backend and sender (rejecting any operation whose epoch no longer matches) and \texttt{epoch}/\texttt{revision} tags in \texttt{FrameHistory} and \texttt{ComparisonPipeline.is\_current()} that discard expired AI outputs immediately on reset.
+
+\section{Performance Challenges}
+
+\subsection{CPU-Only PyTorch Contention and Windows WDDM Kernel-Launch Overhead}
+
+Under early live CARLA~0.9.16 trials (\texttt{FOLDER\_1}--\texttt{FOLDER\_4}), frontend compare video ran at only 1.5--4.2~FPS with 579--641~ms processing latency. End-to-end profiling revealed two stacked root causes: first, the Python environment had a CPU-only PyTorch wheel installed despite an available NVIDIA RTX~5060 GPU; second, even after installing CUDA PyTorch (\texttt{cu130}), eager execution still consumed 60.6~ms for \texttt{RAFT-Small} and 20.2~ms for \texttt{YOLOv8n} because ~450 small CUDA kernels per frame spent over 90\% of wall time in Windows WDDM CPU$\rightarrow$GPU dispatch overhead. Capturing fixed-shape \texttt{torch.cuda.CUDAGraph} replay pipelines for \texttt{RAFT-Small}, \texttt{YOLOv8n}, and the GPU warper, removing redundant \texttt{CorrBlock} meshgrids and intermediate \texttt{upflow8} calls, switching to SIMD \texttt{YUV420p} encoding, and eliminating 15.6~ms Windows timer-quantized polling loops reduced full \texttt{compare} processing time from 247.6~ms to 15.0~ms ($16.5\times$ speedup) and restored full 30.0~FPS WebRTC streaming.
+
+\subsection{Prediction Blur, Static Drift, and Transient Camera Pan Instability}
+
+At 800~ms delay, raw linear extrapolation amplified tiny 0.3~px flow errors on parked scenes into 4--6~px blurry drift (degrading static PSNR from 39.80~dB to 25.48~dB) and turned brief steering corrections into $3\times$--$20\times$ sideways camera yanks (e.g., predicting $-153.4$~px shift when ground truth straightened to $+0.18$~px). This was solved mathematically without increasing model size by combining: (1) an unbiased smoothstep static gate ($0.30$--$0.65$~px), (2) a $\ge 55$~ms causal two-frame baseline for $D \ge 200$~ms, (3) global rigid pan/tilt separation with $k = 2.8$ damping, a 26~px \texttt{tanh} cap, and live $\tau = 0.10$~s pan-velocity EMA, and (4) full-resolution RK2 streamline advection with single-pass 6$\times$6 Lanczos-3 resampling.
+
+\section{Control and Simulation Challenges}
+
+\subsection{Rough Binary Keyboard Driving and Actuation Jitter}
+
+Analysis of recorded CARLA control logs showed ~16--21~Hz stair-stepped actuation with 46--84 abrupt $\pm 0.50$ steering jumps per trial, instant \texttt{brake=1.0} lockups, and steering snapping to zero whenever the brake key was pressed. Upgrading both the browser input loop (\texttt{useKeyboard.js}) and CARLA actuation loop (\texttt{bridge.py}) to monotonic 50~Hz schedules, introducing \texttt{ControlShaper} with speed-sensitive smoothstep steering limits and brake-while-turning support, and mapping physical \texttt{e.code} keys resolved stuck-key bugs and produced smooth, controllable teleoperation feel.
+
+\subsection{Frontend Render Storms and Display Metric Accuracy}
+
+Subscribing all nine React cockpit components to the root Zustand store caused full-tree re-renders on every telemetry update and keypress, while stacking seven \texttt{backdrop-blur} glassmorphism overlays over live WebRTC video taxed browser compositing. Isolating \texttt{<video>} from \texttt{React.memo} HUD panels with \texttt{useShallow} selectors, batching stats into atomic \texttt{updateWebRTCStats()} commits, removing video-overlay blur passes, and adopting \texttt{requestVideoFrameCallback} eliminated UI stutter and exposed true painted display FPS.

@@ -1,0 +1,34 @@
+\chapter{LIMITATIONS}
+
+A rigorous engineering defense requires stating the current boundaries of \textit{GhostDriver} clearly and transparently.
+
+\section{Technical and Systems Limitations}
+
+\begin{enumerate}
+  \item \textbf{Pending Live UE4 GPU Contention Verification:} Although the 30.0~FPS optimized benchmarks replayed real CARLA~0.9.16 frames through the production \texttt{ComparisonPipeline} and \texttt{aiortc} WebRTC stack, live simultaneous execution alongside \texttt{CarlaUE4.exe} rendering on the RTX~5060 host remains to be logged in Phase~3.
+  \item \textbf{Cross-Network TURN Validation Pending:} Backend TURN configuration and \texttt{relayOnly} signaling are unit-tested, but sustained two-network wide-area streaming at 5~Mbps has not yet been stress-tested over constrained cellular or campus links.
+  \item \textbf{Hardware Dependency for Real-Time AI:} Achieving 30~FPS in \texttt{compare} mode requires an NVIDIA CUDA GPU ($\ge \text{SM}~7.0$ for FP16 Tensor Cores). On CPU-only hosts, \texttt{RAFT-Small} latency drops throughput to ~4--8~FPS, making CPU fallback suitable only for diagnostics or \texttt{farneback} baseline testing.
+  \item \textbf{Clock Independence Across Hosts:} Operator browsers, the Node.js hub, and the Python CARLA bridge run on unsynchronized system clocks. Consequently, takeover reaction metrics use strictly sender-monotonic timestamps (\texttt{senderMonotonicNs}), meaning notification-receipt durations include network round-trip time rather than exact pixel-paint time on the remote monitor.
+\end{enumerate}
+
+\section{Model-Related Limitations}
+
+\begin{enumerate}
+  \item \textbf{2D Image-Space Disocclusion and Border Bounds:} Because \texttt{RAFT-Small} warps observed pixels without generative inpainting, regions hidden behind foreground obstacles or outside the delayed camera's frustum during sharp 800~ms turns cannot be synthesized and appear as replicated border strips (mitigated by soft pan capping and surfaced via \texttt{oobPercent} and \texttt{confidence}).
+  \item \textbf{Constant-Velocity Extrapolation Assumption:} Flow extrapolation assumes recent motion persists over the horizon $h$. Sudden emergency braking by a lead vehicle or abrupt steering reversals occurring after $t_d$ cannot be predicted from $(I_p, I_d)$ alone.
+  \item \textbf{Pre-Trained Weight Domain Gaps:} \texttt{raft-small.pth} was trained on synthetic FlyingChairs and FlyingThings3D rather than CARLA driving scenes, and \texttt{best.pt} (\texttt{YOLOv8n}) covers only the 80 standard COCO classes (excluding landslide debris, mud, and floodwater).
+  \item \textbf{No 3D Depth Prior in Active Loop:} Without monocular depth or LiDAR fusion, small distant pedestrians occupy few pixels in aggregate image metrics and receive only 2D image-area bounding-box advisories rather than true metric distance estimates.
+\end{enumerate}
+
+\section{Data, Simulation, and Evaluation Limitations}
+
+\begin{enumerate}
+  \item \textbf{No Human Operator Driving Data Yet:} Automated browser tests and offline 507-frame benchmarks validate software safety and visual reconstruction, but do not yet establish whether human drivers achieve fewer collisions or faster takeovers with predictive display enabled.
+  \item \textbf{Physical Scenario Approximations:} As explicitly disclosed in \texttt{ScenarioManager}, CARLA \texttt{flood} and \texttt{landslide} presets approximate hazards via visual precipitation/puddles, local \texttt{static.trigger.friction} volumes, and static collision props rather than hydrodynamic water-depth forces or dynamic soil physics.
+  \item \textbf{Asynchronous Simulation Non-Determinism:} CARLA runs asynchronously to preserve real-time teleoperation responsiveness; repeating a random seed reproduces initial scenario/traffic layout but not identical frame-by-frame trajectories across separate live runs.
+  \item \textbf{COCO128 Validation Overlap:} The historical \texttt{YOLOv8n} training log evaluates on the same 128 COCO images used during training, requiring dedicated held-out CARLA validation sets before making out-of-domain mAP claims.
+\end{enumerate}
+
+\section{Impact of Limitations}
+
+Collectively, these limitations prevent claiming verified public-road readiness or proven human-driving superiority at the midterm stage. However, every constraint is explicitly instrumented---through \texttt{confidence}/\texttt{oobPercent} telemetry, approximation warnings, cryptographic trial manifests, and fail-closed safety latches---and directly defines the concrete validation phases scheduled for final defense.

@@ -1,33 +1,128 @@
-\chapter{Methodology and System Design}
-\section{Following one frame and one command}
-The camera attached to the CARLA vehicle delivers an image and simulation timestamp to the Python bridge on the simulation host. The bridge puts the observation into a bounded history. A video worker selects the required view, optionally annotates the delayed image with detections, and supplies the resulting video to the WebRTC sender. The React dashboard decodes the stream and reports whether new frames actually arrive. The Express backend uses Socket.IO to authenticate the peers and exchange session information. Once connected, video travels between peers directly or through a TURN relay. Figure~\ref{fig:architecture} places these responsibilities on the two machines.
+\chapter{METHODOLOGY}
 
-On the return path, a steering input becomes a sequenced manual control message. The backend checks ownership and authority before forwarding it. The Python actuator loop applies an accepted command to the simulated vehicle. A mode change follows a separate acknowledgement path: the dashboard can display the new authority after the bridge has applied it. A newer stop invalidates a late acknowledgement. This prevents an earlier request to drive from taking effect after the operator has pressed stop.
+\section{Tools Used}
 
-\begin{landscape}
-\begin{figure}[p]\centering
-\includegraphics[width=\linewidth,height=.86\textheight,keepaspectratio]{figures/arch_system_architecture.png}
-\caption{System architecture. The simulation host supplies camera video; the operator workstation manages the session and presents the driving interface. Source: GhostDriver architecture diagram.}\label{fig:architecture}
+To construct a modular, low-latency, and verifiable teleoperation platform spanning an operator workstation and a GPU simulation host, the following frameworks, libraries, and engineering tools are utilized:
+
+\begin{itemize}
+  \item \textbf{CARLA Simulator (v0.9.15 / v0.9.16):} Unreal Engine~4 autonomous driving simulator providing urban maps (\texttt{Town10HD\_Opt}), asynchronous RGB camera streams, Traffic Manager autopilot, collision/obstacle/lane-invasion sensors, weather parameters, and local friction trigger volumes.
+  \item \textbf{Python 3.12 and PyTorch (v2.6+ / CUDA 13.0):} Core runtime on the simulation host powering deep-learning inference, Automatic Mixed Precision (FP16 AMP), and fixed-shape \texttt{torch.cuda.CUDAGraph} execution on NVIDIA GPUs.
+  \item \textbf{Vendored RAFT-Small (\texttt{vendor/raft/}):} Compact 0.99M-parameter recurrent optical-flow network (\texttt{raft-small.pth}, 3.80~MiB) customized for selective FP16 autocast with FP32 correlation and coordinate accumulation.
+  \item \textbf{Ultralytics YOLOv8n (\texttt{best.pt}):} Lightweight real-time road-object detector wrapped in a custom CUDA Graph runner (\texttt{\_CudaGraphYolo}) for zero-overhead GPU dispatch.
+  \item \textbf{OpenCV (\texttt{cv2}) and NumPy:} Used for SIMD color-space conversion (\texttt{BGRA/BGR} to \texttt{YUV420p}), anti-aliased \texttt{INTER\_AREA} resizing, classical Farneb\"ack optical flow, CPU Lanczos-4 warping fallback, and FP64 image-metric computation.
+  \item \textbf{aiortc and PyAV (\texttt{av}):} Python-native WebRTC and FFmpeg/libvpx/x264 media stack enabling direct in-process SRTP video streaming from CARLA GPU frames to remote browsers without IPC copy overhead.
+  \item \textbf{Node.js (v22.12+), Express~4, and Socket.IO~4:} Lightweight signaling, authentication, single-operator ownership, and 100~ms safety-watchdog hub bridging browser operators and vehicle senders.
+  \item \textbf{React~19, Vite~8, Tailwind CSS~3, and Zustand~5:} Frontend operator cockpit stack offering isolated hardware-composited WebRTC rendering, atomic state updates, SVG telemetry gauges, sparklines, and Web Audio takeover alerts.
+  \item \textbf{Playwright, Node Test Runner, and Python \texttt{unittest}:} Automated verification stack covering backend safety invariants, frontend physics control shaping, end-to-end Chrome/Edge WebRTC workflows, and Python AI/protocol unit tests.
+\end{itemize}
+
+\section{Tested Architectures and Baseline Approaches}
+
+Multiple predictive-display designs and warping strategies were systematically implemented and evaluated before finalizing the active \textit{GhostDriver} architecture.
+
+\subsection{Classical Farneb\"ack and Legacy Single-Step Euler Warping}
+
+The initial prototype combined OpenCV Farneb\"ack polynomial expansion~\cite{farneback2003polynomial} and \texttt{RAFT-Small} at $320\times 180$ resolution with a single-step backward Euler remap (\texttt{warp\_flow}) using fixed damping ($s = 0.7$), an 80~px displacement cap, and bilinear interpolation (\texttt{cv2.INTER\_LINEAR}). Controlled forensic evaluation across 507 recorded CARLA~0.9.16 frames exposed five severe shortcomings: (1) quarter-resolution downscaling discarded lane-line detail; (2) un-gated sub-pixel flow noise (0.15--0.45~px) magnified by $11\times$--$17\times$ at 800~ms drifted stationary scenes from MAE~1.25 to MAE~7.48; (3) bilinear remapping acted as a strong low-pass filter, destroying ~49\%--52\% of Laplacian sharpness; (4) straight-line Euler displacement kinked curved roads into S-bends; and (5) transient steering yaw spikes produced $3\times$--$20\times$ lateral camera overshoots and wide replicated border smears.
+
+\subsection{Large-Model Replacement Experiment and Restoration of Lightweight RAFT-Small}
+
+An intermediate experimental iteration tested replacing \texttt{RAFT-Small} with a $5.3\times$ larger KITTI-pretrained \texttt{RAFT-Large} model (5.26M parameters), half-resolution Z-buffered forward flow splatting (\texttt{\_GpuFlowSplatWarper}), and an object-trajectory bounding-box overlay module (\texttt{trajectory.py}). While \texttt{RAFT-Large} improved static and moving MAE, it increased VRAM overhead and added visual overlay clutter, while half-resolution forward splatting still induced lane-line kinks under strong yaw. Subsequent ablation proved that restoring the exact original 0.99M-parameter \texttt{RAFT-Small} checkpoint while upgrading the input flow width to 480~px (\texttt{INTER\_AREA}), replacing Euler/FlowSplat with a full-resolution ($640\times 360$) \textbf{Pan-Stabilized RK2 + 2D Lanczos-3} CUDA-Graph warper, and patching WebRTC encoder clarity matched or surpassed the larger-model experience at lower memory cost ($50.4$~MiB allocated, $153.3$~MiB peak) with zero visual clutter.
+
+\section{System Architecture: GhostDriver}
+
+\textit{GhostDriver} adopts a three-tier, dual-plane architecture separating deterministic control signaling (WSS/Socket.IO) from high-bandwidth media streaming (UDP/SRTP WebRTC), as illustrated in Figure~\ref{fig:architecture}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.48\textheight,keepaspectratio]{figures/arch_system_architecture.png}
+\caption{Overall GhostDriver two-machine system architecture showing the separation between the Socket.IO control/signaling plane and the peer-to-peer/TURN WebRTC media plane.}
+\label{fig:architecture}
 \end{figure}
-\end{landscape}
 
-\section{Constructing a causal prediction}
-Let $t_r$ be the newest simulation timestamp and $D$ the configured visual delay. Choose the latest observation $d$ satisfying $t_d\leq t_r-D$ and its earlier neighbour $p$. The predictor receives only $p$ and $d$. The current reference image $r$ is reserved for evaluation or an explicitly selected comparison panel. Define the observed spacing $\Delta=t_d-t_p$ and the prediction horizon $h=t_r-t_d$. Using these measured intervals accommodates skipped frames.
+\subsection{Operator Cockpit (Frontend) and Physics-Aware Control Shaper}
 
-The baseline displays $d$ unchanged. For prediction, the bridge estimates backward flow $F$ from $d$ toward $p$ using RAFT-Small or Farneb\"ack. For each target pixel $x$, it samples the delayed image at a displaced location:
+The browser cockpit (\texttt{frontend/src/}) uses a three-column automotive layout (\texttt{App.jsx}) with targeted Zustand \texttt{useShallow} selectors and \texttt{React.memo} HUD panels so 5~Hz telemetry ticks and 1~Hz WebRTC statistics never re-render the hardware-composited \texttt{<video>} element (\texttt{VideoFeed.jsx}). True browser-painted Displayed FPS and frame render latency are measured directly via \texttt{HTMLVideoElement.requestVideoFrameCallback} (\texttt{useWebRTC.js}).
+
+To eliminate harsh binary keyboard driving, \texttt{ControlShaper} (\texttt{controlShaper.js}) integrates \texttt{WASD} inputs at a fixed 50~Hz (20~ms) rate over true elapsed $\Delta t$ (immune to browser timer jitter or OS key-repeat rate). Maximum steering authority attenuates smoothly with vehicle speed $v$ (km/h) via smoothstep interpolation between $v_{\text{low}} = 15$~km/h ($\delta_{\max} = 0.50$) and $v_{\text{high}} = 90$~km/h ($\delta_{\max} = 0.18$):
 \begin{equation}
- \hat I_r(x)=I_d\!\left(x+\operatorname{cap}_{L}\!\left(s\,\frac{h}{\Delta}F(x)\right)\right).
+\delta_{\max}(v) = 0.50 - 0.32 \cdot u^2 (3 - 2u), \quad u = \operatorname{clip}\!\left(\frac{v - 15}{75},\, 0,\, 1\right).
 \end{equation}
-Here the cap limits vector length while retaining direction. The implementation in \texttt{prediction.py} defaults to $s=0.7$ and $L=80$ pixels. A large observed movement or long horizon can otherwise shift a foreground edge far beyond its plausible position. Damping can also underpredict genuine fast motion. Figure~\ref{fig:flow} shows where the reference branches away from prediction.
+Steering uses asymmetric dynamics (gentle near-center precision at $1.55/\text{s}$, brisk counter-steering across zero at $3.60/\text{s}$, and natural self-centering at $2.50/\text{s}$), remains active while braking, and enforces mutual exclusion between throttle and service brake. HTML5 Gamepad input is supported natively, while Spacebar E-stop, tab blur, and mode changes bypass all smoothing instantaneously with \texttt{brake = 1.0}.
 
-\begin{landscape}
-\begin{figure}[p]\centering
-\includegraphics[width=\linewidth,height=.86\textheight,keepaspectratio]{figures/dfd_level_2_prediction.png}
-\caption{Prediction data flow. Follow the delayed history into motion estimation and the reference frame into comparison and scoring. Source: GhostDriver prediction diagram.}\label{fig:flow}
+\subsection{Signaling, Ownership, and Safety Hub (Backend)}
+
+The Node.js/Express/Socket.IO hub (\texttt{backend/src/server.js}, \texttt{vehicle-hub.js}, \texttt{config.js}, \texttt{research-protocol.js}) enforces security and deterministic safety invariants without placing a database on the real-time path:
+
+\begin{itemize}
+  \item \textbf{Split-Token RBAC:} Distinct $\ge 32$-character \texttt{DASHBOARD\_TOKEN} and \texttt{SENDER\_TOKEN} credentials are verified at Socket.IO handshake using constant-time \texttt{crypto.timingSafeEqual}. Legacy REST control endpoints (\texttt{POST /api/control/:action}) return HTTP~405 to prevent ownership bypass. STUN/TURN credentials are delivered only post-authentication via \texttt{rtc:config}.
+  \item \textbf{Exclusive 1:1 Locking and Watchdogs:} Only one operator may own a vehicle at a time. A 100~ms housekeeping interval enforces a 750~ms manual command timeout, 5,000~ms received-video heartbeat timeout (\texttt{stream:ready}), 6,000~ms provider telemetry timeout, and 10~Hz \texttt{vehicle:supervise} pulses during autonomous mode.
+  \item \textbf{Safety Epochs:} Every emergency stop, disconnect, or stream loss increments \texttt{safetyEpoch} and \texttt{minResearchCommand}, discarding late sender RPC acknowledgements and preventing telemetry from ever clearing a backend safety latch.
+\end{itemize}
+
+\subsection{Multi-Threaded CARLA Bridge and WebRTC Media Pipeline}
+
+On the GPU simulation host, \texttt{carla-service/bridge.py} decouples execution across six concurrent contexts so deep-learning inference and trial disk I/O can never block vehicle braking (Figure~\ref{fig:concurrency}): (1)~the \texttt{asyncio} Socket.IO/WebRTC event loop, (2)~CARLA C++ sensor callbacks (\texttt{on\_image}), (3)~the safety-critical 50~Hz monotonic \texttt{carla-controls} thread (with 20~Hz telemetry snapshots), (4)~the \texttt{yolo-inference} AI worker thread, (5)~the bounded \texttt{research-operations} RPC queue (\texttt{maxsize=8}), and (6)~the asynchronous \texttt{trial-writer} thread.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.48\textheight,keepaspectratio]{figures/tech_concurrency_watchdogs.png}
+\caption{Multi-threaded CARLA bridge concurrency isolation and ten-layer defense-in-depth safety watchdog hierarchy.}
+\label{fig:concurrency}
 \end{figure}
-\end{landscape}
 
-\section{Driving authority and measurement}
-In manual mode the bridge monitors command freshness. The documented manual watchdog applies braking after 750 ms without updates. Autonomous mode delegates route following to CARLA Traffic Manager and requires fresh supervision. A hazard trigger can request takeover, disable autonomous driving and latch the brakes. The operator must acknowledge and deliberately re-establish control. A stream reconnect alone cannot release braking.
+Camera delivery uses a strict latest-frame-only policy with event-driven signaling (\texttt{asyncio.Event} and \texttt{threading.Event}) to eliminate Windows 15.6~ms sleep-timer quantization. Inside \texttt{CameraTrack.recv()}, frames convert directly via SIMD \texttt{cv2.cvtColor(..., COLOR\_BGR2YUV\_I420)} into \texttt{yuv420p} to bypass slow \texttt{libswscale} conversion. At startup, \texttt{\_configure\_webrtc\_clarity()} raises \texttt{aiortc}'s default 500~kbps bitrate cap to 5,000~kbps (6,000~kbps ceiling), prefers H.264 for hardware browser decoding, and patches \texttt{Vp8Encoder.encode} at runtime to disable \texttt{libvpx}'s blur-inducing \texttt{noise-sensitivity=4} pre-filter (\texttt{noise-sensitivity=0}, \texttt{qmax=42}).
 
-The recorder stores the configuration, event order, frame identifiers, simulation timestamps and trial outcome. The evaluator checks that each delayed input preceded the cutoff and that both candidate images share a reference. It computes mean absolute pixel error, PSNR and SSIM on unannotated images. PSNR expresses pixel error on a logarithmic scale; SSIM compares local structure, brightness and contrast~\cite{wang2004ssim}. Higher values are favourable for both latter metrics. Route completion, collisions and takeover response are separate task outcomes. Round-trip network time, model inference time and the injected visual delay measure different intervals.
+\section{AI Perception, Predictive Display, and Safety Architecture}
+
+\subsection{Causal Frame History and Prediction Horizon Formulation}
+
+Every incoming CARLA RGB frame ($640\times 360$, 30~Hz) is stored in a bounded, thread-safe \texttt{FrameHistory} ring buffer (\texttt{comparison.py}, $\le 90$ frames, $\le 128$~MiB) that increments its \texttt{epoch} and flushes immediately upon timestamp rollback, $>1$~s gaps, or configuration changes. Given the newest simulation timestamp $t_r$ and configured injected visual delay $D \in \{0, 100, 200, 500, 800\}$~ms, \texttt{FrameHistory.select()} selects the newest delayed observation $d$ satisfying $t_d \le t_r - D$ and a strictly earlier frame $p$ ($t_p < t_d$). For $D \ge 200$~ms at 30~Hz sensor cadence, \texttt{select()} steps back 2--3 frames to maintain a 55--160~ms causal baseline $\Delta = t_d - t_p$, halving noise amplification of $h/\Delta$ where $h = t_r - t_d$ is the true simulation horizon. Crucially, neither \texttt{YOLOv8n} nor \texttt{RAFT-Small} ever inspects the current reference frame $r$, enforcing zero data leakage (Figure~\ref{fig:dfd2}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]{figures/dfd_level_2_prediction.png}
+\caption{Level-2 data flow of the causal predictive-display pipeline separating delayed inputs $(I_p, I_d)$ from the evaluation reference frame $I_r$.}
+\label{fig:dfd2}
+\end{figure}
+
+\subsection{RAFT-Small Optical Flow and Pan-Stabilized RK2 + Lanczos-3 Warping}
+
+\texttt{RaftFlow} (\texttt{prediction.py}) downsamples $(I_d, I_p)$ to $480\times 270$ with anti-aliased \texttt{cv2.INTER\_AREA}, pads to multiples of 8, and executes vendored \texttt{RAFT-Small} ($K = 6$ iterations, 990,162 parameters) to estimate backward optical flow $F_{\text{bw}} : I_d \rightarrow I_p$. As shown in Figure~\ref{fig:raft_amp}, encoders and GRU update blocks run under CUDA FP16 AMP autocast while the 4D correlation volume, coordinate updates, and upsampling remain in FP32, guarded by a 3-strike automatic FP32 circuit breaker.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]{figures/tech_raft_amp_workflow.png}
+\caption{RAFT-Small selective FP16/FP32 mixed-precision inference pipeline with numerical validation and automatic FP32 fallback.}
+\label{fig:raft_amp}
+\end{figure}
+
+To eliminate static drift, road-curve kinking, blur, and transient steering camera yanks, \texttt{\_GpuPanStabLanczosWarper} executes a six-stage full-resolution ($640\times 360$) CUDA-Graph pipeline (with matching CPU \texttt{INTER\_LANCZOS4} fallback):
+
+\begin{enumerate}
+  \item \textbf{Smoothstep Static Noise Gate:} Suppresses sub-pixel flow below $0.30$~px to exact zero and ramps smoothly to exact $1.0$ above $0.65$~px, eliminating parked-scene drift without biasing real motion.
+  \item \textbf{Quarter-Resolution Spatial Consensus:} Damps isolated repetitive-texture flow spikes deviating $>3.0$~px from a $5\times 5$ local neighborhood consensus.
+  \item \textbf{Global Pan/Tilt vs. 3D Parallax Decomposition:} Extracts global rigid camera pan $(p_x, p_y)$ as the median flow across the distant upper-central band ($y \in [0.15H, 0.55H]$). During live streaming, only these two pan-velocity scalars are smoothed with a causal exponential moving average ($\tau = 0.10$~s). Global pan uses stronger horizon damping and a smooth hyperbolic-tangent cap ($C_{\text{pan}} = 26$~px), while 3D radial expansion and moving-object parallax use calibrated motion damping:
+  \begin{equation}
+  \gamma_{\text{rel}}(h) = \frac{1}{1 + 0.85\,h}, \qquad \gamma_{\text{pan}}(h) = \frac{1}{1 + 2.8\,h}, \qquad \Delta p_{\text{eff}} = C_{\text{pan}} \tanh\!\left(\frac{\|\Delta p_{\text{raw}}\|}{C_{\text{pan}}}\right)\frac{\Delta p_{\text{raw}}}{\|\Delta p_{\text{raw}}\|}.
+  \end{equation}
+  \item \textbf{Multi-Step Semi-Lagrangian RK2 Advection:} Integrates curved motion streamlines over $N = \operatorname{clip}(\lceil h_{\text{ms}}/220 \rceil, 1, 4)$ midpoint Runge--Kutta steps, capped radially at $110$~px.
+  \item \textbf{Jacobian Disocclusion and Confidence Scoring:} Computes out-of-FOV fraction $f_{\text{oob}}$ and Jacobian-determinant disocclusion fraction $f_{\text{disocc}}$ ($\det J < 0.2$ or $\det J > 3.5$), publishing an honest real-time confidence estimate $c = \operatorname{clip}(1 - 1.8\,f_{\text{oob}} - 0.8\,f_{\text{disocc}},\, 0,\, 1)$.
+  \item \textbf{Single-Pass 2D Lanczos-3 Pull Warp:} Resamples crisp delayed pixels once using a $6\times 6$ windowed-sinc kernel while preserving sub-quarter-pixel regions ($\|\Delta x\| < 0.25$~px) bit-for-bit.
+\end{enumerate}
+
+\subsection{YOLOv8n Road-Object Perception and CUDA Graph Acceleration}
+
+\texttt{Perception} (\texttt{perception.py}) detects six road-user classes (\texttt{car}, \texttt{truck}, \texttt{bus}, \texttt{person}, \texttt{bicycle}, \texttt{motorcycle}) on the delayed frame, validating finite coordinates and issuing an advisory alert whenever a detected object exceeds 5\% of frame area. On CUDA GPUs, \texttt{\_CudaGraphYolo} fuses BatchNorm into convolutions and captures a fixed-shape CUDA Graph around the model forward pass (with automatic 1-strike FP16$\rightarrow$FP32 fallback). In \texttt{compare} mode, \texttt{ComparisonPipeline} overlaps \texttt{YOLOv8n} annotation on a persistent worker thread concurrently with \texttt{RAFT-Small} flow prediction.
+
+\subsection{Driving Authority State Machine, Takeover Policy, and Trial Recorder}
+
+Driving authority transitions exclusively among five explicit states (\texttt{STOPPED}, \texttt{AUTONOMOUS}, \texttt{TAKEOVER\_REQUESTED}, \texttt{MANUAL}, \texttt{EMERGENCY\_STOP}) governed by \texttt{ResearchController} (\texttt{research.py}) and \texttt{ControlState} (\texttt{control\_state.py}), shown in Figure~\ref{fig:state_machine}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]{figures/uml_state_machine.png}
+\caption{Safety-critical driving authority state machine enforcing fail-closed transitions and explicit operator takeover acknowledgement.}
+\label{fig:state_machine}
+\end{figure}
+
+During \texttt{AUTONOMOUS} route following (300~m paths planned by \texttt{RoutePlanner} and executed via CARLA Traffic Manager), \texttt{TakeoverPolicy} (\texttt{takeover.py}) evaluates seven priority-ordered, debounced triggers---collision sensor, safety-sensor fault, severe precipitation threshold ($\ge 80\%$), scripted hazard proximity ($\le 12$~m), route deviation ($>5$~m for 2~s), persistent obstacle blockage (2~s outside red lights), and route stall ($<1$~km/h for 12~s)---recording explicit trigger provenance (\texttt{sensor}, \texttt{scripted}, \texttt{simulator-state}, or \texttt{operator}). Any trigger immediately disables autopilot, latches full braking, and alerts the cockpit via visual banners and Web Audio cues. All events, SHA-256 checkpoint/source digests, and raw unannotated BGR evaluation triplets ($\le 2$ sets/s) are logged asynchronously by \texttt{TrialRecorder} (\texttt{recording.py}) using bounded non-blocking queues (\texttt{events=2048}, \texttt{samples=4}).

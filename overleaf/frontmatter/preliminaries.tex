@@ -1,15 +1,66 @@
-\chapter*{Abstract}\addcontentsline{toc}{chapter}{Abstract}
-A remote driver steers using a view captured earlier. GhostDriver investigates whether extrapolating motion in that view can help the operator judge the simulated vehicle's current position. A CARLA workstation sends camera video to a browser and accepts authenticated driving commands. The experiment introduces a known visual delay, estimates motion from two available images, and compares the reconstructed view with a later image reserved for evaluation. In historical offline replay, limiting the extrapolated displacement improved reconstruction at the longest tested delay. The same intervention reduced accuracy at the shortest delay relative to unrestricted extrapolation. Local software tests exercise command ownership, braking and frame alignment. The remaining research question is whether the improvement in image similarity translates into better driving decisions once computation time, real network conditions and human response are included.
-\tableofcontents\listoffigures\listoftables
-\chapter*{Abbreviations}\addcontentsline{toc}{chapter}{Abbreviations}
-\begin{tabularx}{\linewidth}{lX}
-CARLA & Car Learning to Act\\
-GPU & Graphics processing unit\\
-mAP & Mean average precision\\
-PSNR & Peak signal-to-noise ratio\\
-RAFT & Recurrent All-Pairs Field Transforms\\
-SSIM & Structural similarity index measure\\
-TURN & Traversal Using Relays around NAT (network address translation)\\
-WebRTC & Web Real-Time Communication\\
-YOLO & You Only Look Once
-\end{tabularx}
+% --- Table of Contents ---
+\tableofcontents
+
+% --- List of Figures ---
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{LIST OF FIGURES}
+\listoffigures
+
+% --- List of Tables ---
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{LIST OF TABLES}
+\listoftables
+
+% --- List of Abbreviations ---
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{LIST OF ABBREVIATIONS}
+\chapter*{LIST OF ABBREVIATIONS}
+\begin{tabular}{@{}p{2.6cm}p{10.8cm}@{}}
+AI & Artificial Intelligence \\
+AMP & Automatic Mixed Precision \\
+API & Application Programming Interface \\
+BGR / BGRA & Blue-Green-Red (with Alpha) Pixel Format \\
+CARLA & Car Learning to Act (Open-Source Autonomous Driving Simulator) \\
+CBR & Constant Bitrate \\
+CORS & Cross-Origin Resource Sharing \\
+CPU & Central Processing Unit \\
+CUDA & Compute Unified Device Architecture \\
+E2E & End-to-End \\
+EMA & Exponential Moving Average \\
+FOV & Field of View \\
+FP16 / FP32 & 16-bit Half-Precision / 32-bit Single-Precision Floating Point \\
+FPS & Frames Per Second \\
+GMS & Gradient Magnitude Similarity \\
+GPU & Graphics Processing Unit \\
+H.264 / VP8 & Video Compression Standards for Real-Time Streaming \\
+HTTP / HTTPS & Hypertext Transfer Protocol (Secure) \\
+ICE & Interactive Connectivity Establishment \\
+JSON / JSONL & JavaScript Object Notation / JSON Lines \\
+MAE & Mean Absolute Error \\
+mAP & Mean Average Precision \\
+NAT & Network Address Translation \\
+NMS & Non-Maximum Suppression \\
+NPZ & Compressed NumPy Archive Format \\
+OOB & Out-of-Bounds (Unobserved Field of View) \\
+PSNR & Peak Signal-to-Noise Ratio \\
+RAFT & Recurrent All-Pairs Field Transforms \\
+RK2 & Second-Order Runge--Kutta Numerical Integration \\
+RPC & Remote Procedure Call \\
+RTT & Round-Trip Time \\
+rVFC & \texttt{requestVideoFrameCallback} Browser API \\
+SDP & Session Description Protocol \\
+SIMD & Single Instruction, Multiple Data \\
+SSIM & Structural Similarity Index Measure \\
+STUN & Session Traversal Utilities for NAT \\
+TM & CARLA Traffic Manager \\
+TURN & Traversal Using Relays around NAT \\
+UDP / TCP & User Datagram Protocol / Transmission Control Protocol \\
+UI & User Interface \\
+VRAM & Video Random Access Memory \\
+WDDM & Windows Display Driver Model \\
+WebRTC & Web Real-Time Communication \\
+YOLO & You Only Look Once \\
+\end{tabular}

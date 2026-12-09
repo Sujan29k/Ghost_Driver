@@ -1,14 +1,57 @@
-\begin{titlepage}\centering
-{\Large\bfseries \university\par\institute\par\campus\par}
+\begin{titlepage}
+\thispagestyle{empty}
+\singlespacing
+\setlength{\parskip}{0pt}
+\renewcommand{\arraystretch}{1.15}
+\centering
+
+\vspace*{0.05in}
+\IfFileExists{frontmatter/TUlogo.png}{%
+  \includegraphics[height=1.35in,keepaspectratio]{frontmatter/TUlogo.png}\par\vspace{0.18in}%
+}{%
+  \vspace{1.35in}%
+}
+
+{\large\bfseries \university\par}
+\vspace{0.03in}
+{\large\bfseries \institute\par}
+\vspace{0.03in}
+{\large\bfseries \campus\par}
+
 \vfill
-A Major Project Midterm Report on\par\bigskip
-{\Huge\bfseries\projecttitle\par}\medskip
-{\Large\subtitletext\par}
+
+{\large\bfseries \reporttype\par}
+\vspace{0.08in}
+{\Large\bfseries \projecttitle\par}
+\vspace{0.06in}
+{\large\bfseries \subtitletext\par}
+
 \vfill
-\textbf{Submitted by}\par\medskip
-\begin{tabular}{ll}\teamrows\end{tabular}\par\bigskip
-\textbf{Supervisor}\par\supervisor
+
+{\normalsize\bfseries Submitted By:\par}
+\vspace{0.08in}
+\begin{tabular}{@{}l@{\hspace{1.8em}}l@{}}
+\teamrows
+\end{tabular}\par
+
+\vspace{0.25in}
+
+{\normalsize\bfseries Supervisor:\par}
+\vspace{0.04in}
+{\normalsize \supervisor\par}
+
 \vfill
-\textbf{Submitted to}\par\department\par\campus\par\location\par\bigskip
-\submissiondate
+
+{\normalsize\bfseries Submitted To:\par}
+\vspace{0.06in}
+{\normalsize \department\par}
+\vspace{0.02in}
+{\normalsize \campus\par}
+\vspace{0.02in}
+{\normalsize \location\par}
+
+\vfill
+
+{\normalsize \submissiondate\par}
+\vspace*{0.05in}
 \end{titlepage}

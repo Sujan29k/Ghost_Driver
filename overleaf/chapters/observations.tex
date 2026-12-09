@@ -1,0 +1,31 @@
+\chapter{OBSERVATIONS}
+
+Extensive profiling, offline replay across 507 CARLA~0.9.16 frames and 28,877 historical weather pairs, and interactive browser testing produced key technical observations that guide final-phase experimentation.
+
+\section{Model and Warping Behavior Observations}
+
+\subsection{Horizon Trade-Offs and Non-Linear Damping}
+
+\begin{itemize}
+  \item \textbf{Short vs.\ Long Horizon Sensitivity:} At 200~ms delay, vehicle trajectories remain nearly linear, so lightly damped flow ($\gamma_{\text{rel}} \approx 0.85$) tracks moving cars and crosswalks accurately (MAE~6.28 vs.\ 7.44 delayed; 84.0\% high-motion win rate). At 800~ms, curvature and acceleration invalidate linear velocity extrapolation, making stronger damping ($\gamma_{\text{rel}} \approx 0.59$) essential to prevent severe overshoot.
+  \item \textbf{Static-Scene Noise Amplification:} Without gating, tiny 0.2--0.4~px \texttt{RAFT-Small} noise vectors are harmless at 200~ms but catastrophic when multiplied by $14\times$--$20\times$ at 800~ms. Smoothstep gating ($0.30$--$0.65$~px) restored static 800~ms PSNR from 25.48~dB to 39.21~dB and sharpness from 51.4\% to 99.9\% with zero moving-region bias.
+  \item \textbf{Transient Steering Yaw Spikes:} Frame-to-frame steering corrections change far faster than vehicle forward velocity. Separating global rigid camera pan ($k = 2.8$, 26~px \texttt{tanh} cap) from 3D forward radial parallax prevented $3\times$--$20\times$ sideways camera yanks (reducing worst-case 800~ms MAE regression from $+12.42$ to $+5.83$ and tightening 200~ms max global shift error from 60.7~px to 37.9~px).
+  \item \textbf{Sharpness vs.\ Perspective Magnification:} Single-pass 6$\times$6 Lanczos-3 resampling raised moving-scene sharpness by $+32$ to $+35$ percentage points over bilinear Euler warping without artificial sharpening rings. Remaining softness (~80--86\% moving sharpness) reflects the physical magnification bound of zooming forward into a fixed $640\times 360$ texture.
+\end{itemize}
+
+\subsection{Weather and Detection Behavior}
+
+\begin{itemize}
+  \item \textbf{Adverse-Weather Robustness:} Across low-visibility rain, storm, fog, and sunset-dust sequences, \texttt{RAFT-Small} preserved foreground object structure (higher SSIM) better than Farneb\"ack, though heavy precipitation reflections occasionally triggered localized repetitive-texture flow spikes that required quarter-resolution spatial consensus filtering.
+  \item \textbf{Detector Domain Specificity:} \texttt{YOLOv8n} reliably localized clear urban vehicles and pedestrians on delayed frames in 3.68~ms (CUDA Graph), but exhibited reduced confidence under dense fog/rain and cannot label non-COCO hazards such as fallen rocks or standing water.
+\end{itemize}
+
+\section{System and Comparative Observations}
+
+\subsection{GPU Execution, Streaming, and Operator Ergonomics}
+
+\begin{itemize}
+  \item \textbf{Dispatch Overhead Dominates Small Models:} On Windows WDDM GPUs, eager PyTorch kernel-launch latency overwhelmed actual FLOPs for compact networks (\texttt{RAFT-Small} and \texttt{YOLOv8n}). CUDA Graph capture yielded an order-of-magnitude latency drop (60.6~ms $\rightarrow$ 3.50~ms raw RAFT forward) with near-zero VRAM overhead ($<2\%$ of 8~GB GPU memory).
+  \item \textbf{WebRTC Bitrate vs.\ Motion Clarity:} Standard 500~kbps WebRTC defaults are acceptable for low-motion webcams but destroy crisp road-edge cues on $1280\times 360$ side-by-side driving feeds. Increasing target bitrate to 5,000~kbps and disabling \texttt{libvpx} temporal noise filtering preserved clear lane markings while keeping VP8/H.264 encode times under 6.5~ms.
+  \item \textbf{Control Feel Under Delay:} Transitioning from 20~Hz binary key inputs to 50~Hz speed-adaptive \texttt{ControlShaper} with preserved steering during braking immediately eliminated abrupt yaw jerks and made lane-keeping adjustments far smoother during browser testing.
+\end{itemize}
