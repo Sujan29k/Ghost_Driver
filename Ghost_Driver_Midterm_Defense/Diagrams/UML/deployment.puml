@@ -1,0 +1,47 @@
+@startuml GhostDriver_Deployment
+!theme plain
+skinparam monochrome true
+skinparam shadowing false
+
+node "<<device>>\nNode A: Operator Workstation\n(Laptop: macOS / Linux / Windows)" as NodeA {
+  node "<<executionEnvironment>>\nChromium / Chrome Browser" as Browser {
+    artifact "frontend/dist\n(React 19 + Zustand 5 SPA)" as SPA
+  }
+  node "<<executionEnvironment>>\nNode.js >= 22.12 Runtime" as NodeJS {
+    artifact "backend/src/server.js\n(Express 4 + Socket.IO 4)" as HubArt
+    artifact "backend/.env\n(Role Tokens & TURN Config)" as EnvA
+  }
+  node "<<executionEnvironment>>\ncloudflared Daemon" as CF {
+    artifact "Quick Tunnel Client\n(*.trycloudflare.com)" as QTC
+  }
+}
+
+node "<<device>>\nExternal Relay Infrastructure\n(Public Internet / NAT)" as Cloud {
+  node "<<executionEnvironment>>\nCloudflare Edge Network" as CFEdge {
+    artifact "TLS 1.3 HTTPS/WSS Tunnel" as TunnelArt
+  }
+  node "<<executionEnvironment>>\nExternal STUN / TURN Server" as TurnEnv {
+    artifact "ICE / TURN Relay\n(RFC 8445 / RFC 8656)" as TurnArt
+  }
+}
+
+node "<<device>>\nNode B: Remote GPU Simulation Host\n(Windows x64 / Linux + NVIDIA CUDA GPU)" as NodeB {
+  node "<<executionEnvironment>>\nPython 3.10+ Runtime\n(aiortc, PyTorch, Ultralytics, OpenCV)" as PyEnv {
+    artifact "carla-service/bridge.py\n& Research v1 Modules" as BridgeArt
+    artifact "vendor/raft/ (RAFT-Small)" as RaftArt
+    artifact "best.pt (6.23 MiB)\nraft-small.pth (3.80 MiB)" as WeightsArt
+    artifact "recordings/<trial_id>/\n(manifest, JSONL, NPZ)" as RecArt
+  }
+  node "<<executionEnvironment>>\nCARLA Simulator v0.9.15 / v0.9.16\n(Unreal Engine 4.26, Async Rendered)" as CarlaEnv {
+    artifact "Town10HD World, Ego Vehicle\n& Traffic Manager (:8000)" as WorldArt
+  }
+}
+
+Browser -- NodeJS : <<Localhost WS :4000>>
+NodeJS -- CF : <<Localhost HTTP :4000>>
+CF -- CFEdge : <<TLS 1.3 Outbound Tunnel>>
+CFEdge -- PyEnv : <<HTTPS / WSS TLS 1.3 (certifi)>>
+Browser -- TurnEnv : <<DTLS-SRTP WebRTC (P2P / TURN)>>
+TurnEnv -- PyEnv : <<DTLS-SRTP WebRTC (P2P / TURN)>>
+PyEnv -- CarlaEnv : <<Localhost TCP :2000 RPC & :8000 TM>>
+@enduml

@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 910" width="1180" height="910">
+<defs>
+  <marker id="arr-solid" viewBox="0 0 10 8" refX="9.2" refY="4" markerWidth="8.5" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 4 L 0 8 z" fill="#000000"/>
+  </marker>
+  <marker id="arr-open" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="9" markerHeight="7.5" orient="auto-start-reverse">
+    <path d="M 1 0.8 L 9.2 4 L 1 7.2" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"/>
+  </marker>
+  <marker id="arr-inherit" viewBox="0 0 12 10" refX="11" refY="5" markerWidth="11" markerHeight="9.5" orient="auto-start-reverse">
+    <path d="M 0.5 0.5 L 11 5 L 0.5 9.5 z" fill="#FFFFFF" stroke="#000000" stroke-width="1.3"/>
+  </marker>
+  <marker id="arr-comp" viewBox="0 0 16 10" refX="1" refY="5" markerWidth="13" markerHeight="8.5" orient="auto">
+    <path d="M 1 5 L 8 1 L 15 5 L 8 9 z" fill="#000000" stroke="#000000" stroke-width="1"/>
+  </marker>
+  <marker id="arr-aggr" viewBox="0 0 16 10" refX="1" refY="5" markerWidth="13" markerHeight="8.5" orient="auto">
+    <path d="M 1 5 L 8 1 L 15 5 L 8 9 z" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  </marker>
+  <pattern id="hatch-diag" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <line x1="0" y1="0" x2="0" y2="8" stroke="#666666" stroke-width="1.0"/>
+  </pattern>
+  <pattern id="hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+    <line x1="0" y1="0" x2="0" y2="7" stroke="#999999" stroke-width="0.9"/>
+  </pattern>
+</defs>
+<rect x="0" y="0" width="1180" height="910" fill="#FFFFFF"/>
+  <text x="590.0" y="24" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#000000">UML Sequence Diagram — Authentication, WebRTC Media, Supervised Autonomy, and Safety Fencing</text>
+  <text x="590.0" y="40" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.5" fill="#333333">OMG UML 2.5 lifelines, activation bars, sync/async/return messages, and combined fragments (opt, loop, alt)</text>
+  <circle cx="85.0" cy="63.2" r="8.2" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <line x1="85.0" y1="71.4" x2="85.0" y2="92.7" stroke="#000000" stroke-width="1.5"/>
+  <line x1="71.9" y1="78.0" x2="98.1" y2="78.0" stroke="#000000" stroke-width="1.5"/>
+  <line x1="85.0" y1="92.7" x2="74.3" y2="107.5" stroke="#000000" stroke-width="1.5"/>
+  <line x1="85.0" y1="92.7" x2="95.7" y2="107.5" stroke="#000000" stroke-width="1.5"/>
+  <text x="85.0" y="122.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#000000">Remote</text>
+  <text x="85.0" y="136.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#000000">Operator</text>
+  <rect x="222.0" y="80.0" width="156.0" height="36.0" fill="#F3F3F3" stroke="#000000" stroke-width="1.5"/>
+  <text x="300.0" y="102.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">:ReactDashboard</text>
+  <line x1="242.0" y1="105.0" x2="358.0" y2="105.0" stroke="#000000" stroke-width="0.9"/>
+  <rect x="487.0" y="80.0" width="156.0" height="36.0" fill="#F3F3F3" stroke="#000000" stroke-width="1.5"/>
+  <text x="565.0" y="102.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">:VehicleHub</text>
+  <line x1="507.0" y1="105.0" x2="623.0" y2="105.0" stroke="#000000" stroke-width="0.9"/>
+  <rect x="757.0" y="80.0" width="156.0" height="36.0" fill="#F3F3F3" stroke="#000000" stroke-width="1.5"/>
+  <text x="835.0" y="102.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">:CarlaBridge</text>
+  <line x1="777.0" y1="105.0" x2="893.0" y2="105.0" stroke="#000000" stroke-width="0.9"/>
+  <rect x="997.0" y="80.0" width="156.0" height="36.0" fill="#F3F3F3" stroke="#000000" stroke-width="1.5"/>
+  <text x="1075.0" y="102.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">:CarlaSimulator</text>
+  <line x1="1017.0" y1="105.0" x2="1133.0" y2="105.0" stroke="#000000" stroke-width="0.9"/>
+  <line x1="85.0" y1="135.0" x2="85.0" y2="885.0" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4"/>
+  <line x1="300.0" y1="116.0" x2="300.0" y2="885.0" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4"/>
+  <line x1="565.0" y1="116.0" x2="565.0" y2="885.0" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4"/>
+  <line x1="835.0" y1="116.0" x2="835.0" y2="885.0" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4"/>
+  <line x1="1075.0" y1="116.0" x2="1075.0" y2="885.0" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4"/>
+  <rect x="295.0" y="218.0" width="10.0" height="647.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <rect x="560.0" y="142.0" width="10.0" height="723.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <rect x="830.0" y="142.0" width="10.0" height="723.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <rect x="1070.0" y="164.0" width="10.0" height="36.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <rect x="1070.0" y="460.0" width="10.0" height="28.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <rect x="1070.0" y="602.0" width="10.0" height="26.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <rect x="1070.0" y="734.0" width="10.0" height="20.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <rect x="1070.0" y="826.0" width="10.0" height="22.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <line x1="830.0" y1="150.0" x2="570.0" y2="150.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="600.2" y="136.5" width="199.5" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="700.0" y="147.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">connect(role=&#x27;sender&#x27;, SENDER_TOKEN)</text>
+  <line x1="570.0" y1="172.0" x2="830.0" y2="172.0" stroke="#000000" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arr-open)"/>
+  <rect x="602.9" y="158.5" width="194.2" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="700.0" y="169.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">rtc:config({iceServers, allowDemo})</text>
+  <line x1="840.0" y1="174.0" x2="1070.0" y2="174.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="841.8" y="160.5" width="226.4" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="955.0" y="171.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">validate_version(0.9.15/16) &amp; spawn_ego()</text>
+  <line x1="1070.0" y1="196.0" x2="840.0" y2="196.0" stroke="#000000" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arr-open)"/>
+  <rect x="863.3" y="182.5" width="183.4" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="955.0" y="193.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">ego_actor, camera, safety_sensors</text>
+  <line x1="830.0" y1="204.0" x2="570.0" y2="204.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="559.9" y="190.5" width="280.2" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="700.0" y="201.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">vehicle:join(name, mode=&#x27;carla&#x27;, researchVersion=1)</text>
+  <line x1="85.0" y1="226.0" x2="295.0" y2="226.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="130.6" y="212.5" width="118.9" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="190.0" y="223.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">enter DASHBOARD_TOKEN</text>
+  <line x1="305.0" y1="238.0" x2="560.0" y2="238.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="359.6" y="224.5" width="145.8" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="432.5" y="235.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">vehicle:connect(vehicleId)</text>
+  <line x1="560.0" y1="258.0" x2="305.0" y2="258.0" stroke="#000000" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arr-open)"/>
+  <rect x="338.1" y="244.5" width="188.8" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="432.5" y="255.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">ack(owner=socket.id, latched=true)</text>
+  <rect x="42.0" y="274.0" width="870.0" height="146.0" fill="none" stroke="#000000" stroke-width="1.3"/>
+  <polygon points="42.0,274.0 88.0,274.0 88.0,288.0 81.0,294.0 42.0,294.0" fill="#F2F2F2" stroke="#000000" stroke-width="1.3"/>
+  <text x="50.0" y="288.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.5" font-weight="bold" font-style="normal" fill="#000000">opt</text>
+  <rect x="110.8" y="277.5" width="170.4" height="17.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="196.0" y="289.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.0" font-weight="normal" font-style="normal" fill="#000000">[Live Video Stream Requested]</text>
+  <line x1="85.0" y1="312.0" x2="295.0" y2="312.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="138.6" y="298.5" width="102.8" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="190.0" y="309.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">click Start Stream</text>
+  <line x1="305.0" y1="322.0" x2="560.0" y2="322.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="332.7" y="308.5" width="199.5" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="432.5" y="319.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">stream:request(vehicleId, relayOnly)</text>
+  <line x1="570.0" y1="336.0" x2="830.0" y2="336.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-open)"/>
+  <rect x="573.4" y="322.5" width="253.3" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="700.0" y="333.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">stream:start(sessionId, operatorId, relayOnly)</text>
+  <line x1="830.0" y1="356.0" x2="570.0" y2="356.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-open)"/>
+  <rect x="605.6" y="342.5" width="188.8" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="700.0" y="353.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">webrtc:offer(sessionId, sdp) + ICE</text>
+  <line x1="560.0" y1="372.0" x2="305.0" y2="372.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-open)"/>
+  <rect x="338.1" y="358.5" width="188.8" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="432.5" y="369.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">webrtc:offer(sessionId, sdp) + ICE</text>
+  <line x1="305.0" y1="390.0" x2="830.0" y2="390.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-open)"/>
+  <rect x="414.0" y="376.5" width="307.1" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="567.5" y="387.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">webrtc:answer(sessionId, sdp) via hub (sessionId-scoped)</text>
+  <line x1="830.0" y1="408.0" x2="305.0" y2="408.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-open)"/>
+  <rect x="389.8" y="394.5" width="355.4" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="567.5" y="405.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">DTLS-SRTP Video (bgr24 @ 90 kHz PTS)  |  1 Hz stream:ready -&gt; hub</text>
+  <rect x="42.0" y="428.0" width="1096.0" height="142.0" fill="none" stroke="#000000" stroke-width="1.3"/>
+  <polygon points="42.0,428.0 94.0,428.0 94.0,442.0 87.0,448.0 42.0,448.0" fill="#F2F2F2" stroke="#000000" stroke-width="1.3"/>
+  <text x="50.0" y="442.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.5" font-weight="bold" font-style="normal" fill="#000000">loop</text>
+  <rect x="95.6" y="431.5" width="360.8" height="17.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="276.0" y="443.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.0" font-weight="normal" font-style="normal" fill="#000000">[Supervised Autonomy Active — 10 Hz Supervision / 20 Hz Policy]</text>
+  <line x1="85.0" y1="460.0" x2="295.0" y2="460.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="141.3" y="446.5" width="97.4" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="190.0" y="457.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">select AUTONOMOUS</text>
+  <line x1="305.0" y1="468.0" x2="560.0" y2="468.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="335.4" y="454.5" width="194.2" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="432.5" y="465.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">research:command(mode=&#x27;AUTONOMOUS&#x27;)</text>
+  <line x1="570.0" y1="476.0" x2="830.0" y2="476.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="605.6" y="462.5" width="188.8" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="700.0" y="473.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">research:apply(cmdId, expectedGen)</text>
+  <line x1="840.0" y1="482.0" x2="1070.0" y2="482.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="847.2" y="468.5" width="215.7" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="955.0" y="479.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">tm.set_path(300m) &amp; set_autopilot(True)</text>
+  <line x1="830.0" y1="502.0" x2="570.0" y2="502.0" stroke="#000000" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arr-open)"/>
+  <rect x="600.2" y="488.5" width="199.5" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="700.0" y="499.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">ack(success, mode=&#x27;AUTONOMOUS&#x27;, gen)</text>
+  <line x1="560.0" y1="512.0" x2="305.0" y2="512.0" stroke="#000000" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arr-open)"/>
+  <rect x="359.6" y="498.5" width="145.8" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="432.5" y="509.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">research:state(AUTONOMOUS)</text>
+  <line x1="570.0" y1="530.0" x2="830.0" y2="530.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-open)"/>
+  <rect x="568.0" y="516.5" width="264.0" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="700.0" y="527.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">vehicle:supervise (10 Hz pulse; 750 ms watchdog)</text>
+  <line x1="1070.0" y1="544.0" x2="840.0" y2="544.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-open)"/>
+  <rect x="876.7" y="530.5" width="156.5" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="955.0" y="541.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">RGB camera (30 Hz) + sensors</text>
+  <line x1="830.0" y1="558.0" x2="305.0" y2="558.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-open)"/>
+  <rect x="454.3" y="544.5" width="226.4" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="567.5" y="555.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">telemetry:update (5 Hz sanitized via hub)</text>
+  <rect x="42.0" y="578.0" width="1096.0" height="294.0" fill="none" stroke="#000000" stroke-width="1.3"/>
+  <polygon points="42.0,578.0 88.0,578.0 88.0,592.0 81.0,598.0 42.0,598.0" fill="#F2F2F2" stroke="#000000" stroke-width="1.3"/>
+  <text x="50.0" y="592.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.5" font-weight="bold" font-style="normal" fill="#000000">alt</text>
+  <rect x="91.2" y="581.5" width="265.6" height="17.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="224.0" y="593.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.0" font-weight="normal" font-style="normal" fill="#000000">[TakeoverPolicy Triggered (7 Debounced Rules)]</text>
+  <line x1="840.0" y1="612.0" x2="1070.0" y2="612.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="866.0" y="598.5" width="178.0" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="955.0" y="609.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">set_autopilot(False) &amp; brake=1.0</text>
+  <line x1="830.0" y1="632.0" x2="305.0" y2="632.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-open)"/>
+  <rect x="416.7" y="618.5" width="301.7" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="567.5" y="629.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">telemetry:update(TAKEOVER_REQUESTED, triggerNs) via hub</text>
+  <line x1="305.0" y1="652.0" x2="830.0" y2="652.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-open)"/>
+  <rect x="419.3" y="638.5" width="296.3" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="567.5" y="649.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">research:notice(takeover:notification-receipt) via hub</text>
+  <line x1="85.0" y1="674.0" x2="295.0" y2="674.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="141.3" y="660.5" width="97.4" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="190.0" y="671.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">click Take Manual</text>
+  <line x1="305.0" y1="682.0" x2="560.0" y2="682.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="346.2" y="668.5" width="172.7" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="432.5" y="679.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">research:command(mode=&#x27;MANUAL&#x27;)</text>
+  <line x1="570.0" y1="692.0" x2="830.0" y2="692.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="597.5" y="678.5" width="204.9" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="700.0" y="689.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">research:apply(MANUAL) -&gt; ack(MANUAL)</text>
+  <line x1="305.0" y1="714.0" x2="560.0" y2="714.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-open)"/>
+  <rect x="319.3" y="700.5" width="226.4" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="432.5" y="711.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">control:direct (20 Hz W/A/S/D or Gamepad)</text>
+  <line x1="570.0" y1="726.0" x2="830.0" y2="726.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-open)"/>
+  <rect x="608.3" y="712.5" width="183.4" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="700.0" y="723.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">control:apply(commandId, t, b, s)</text>
+  <line x1="840.0" y1="742.0" x2="1070.0" y2="742.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="874.0" y="728.5" width="161.9" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="955.0" y="739.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">apply_control(VehicleControl)</text>
+  <line x1="42.0" y1="764.0" x2="1138.0" y2="764.0" stroke="#000000" stroke-width="1.3" stroke-dasharray="5,4"/>
+  <rect x="99.6" y="768.5" width="276.8" height="17.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="238.0" y="780.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.0" font-weight="bold" font-style="normal" fill="#000000">[Operator Presses Space / Emergency Stop Button]</text>
+  <line x1="85.0" y1="798.0" x2="295.0" y2="798.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="149.4" y="784.5" width="81.3" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="190.0" y="795.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">Space / E-Stop</text>
+  <line x1="305.0" y1="806.0" x2="560.0" y2="806.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="378.4" y="792.5" width="108.1" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="432.5" y="803.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">control:emergency()</text>
+  <rect x="580.0" y="782.0" width="232.0" height="32.0" fill="#FAFAFA" stroke="#000000" stroke-width="1.0"/>
+  <text x="588.0" y="795.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="normal" font-style="normal" fill="#000000">safetyEpoch++ (cancels pending RPCs)</text>
+  <text x="588.0" y="808.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="normal" font-style="normal" fill="#000000">generation++ (latches full brake)</text>
+  <line x1="570.0" y1="826.0" x2="830.0" y2="826.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="589.5" y="812.5" width="221.0" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="700.0" y="823.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">control:apply(emergency=true, brake=1.0)</text>
+  <line x1="840.0" y1="836.0" x2="1070.0" y2="836.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="866.0" y="822.5" width="178.0" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="955.0" y="833.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">set_autopilot(False) &amp; brake=1.0</text>
+  <line x1="560.0" y1="856.0" x2="305.0" y2="856.0" stroke="#000000" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arr-open)"/>
+  <rect x="340.8" y="842.5" width="183.4" height="15.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="432.5" y="853.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.6" font-weight="normal" font-style="normal" fill="#000000">ack(EMERGENCY_STOP, stopped=true)</text>
+</svg>

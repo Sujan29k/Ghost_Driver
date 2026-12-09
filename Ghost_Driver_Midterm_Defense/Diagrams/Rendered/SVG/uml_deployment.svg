@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 770" width="1180" height="770">
+<defs>
+  <marker id="arr-solid" viewBox="0 0 10 8" refX="9.2" refY="4" markerWidth="8.5" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 4 L 0 8 z" fill="#000000"/>
+  </marker>
+  <marker id="arr-open" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="9" markerHeight="7.5" orient="auto-start-reverse">
+    <path d="M 1 0.8 L 9.2 4 L 1 7.2" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"/>
+  </marker>
+  <marker id="arr-inherit" viewBox="0 0 12 10" refX="11" refY="5" markerWidth="11" markerHeight="9.5" orient="auto-start-reverse">
+    <path d="M 0.5 0.5 L 11 5 L 0.5 9.5 z" fill="#FFFFFF" stroke="#000000" stroke-width="1.3"/>
+  </marker>
+  <marker id="arr-comp" viewBox="0 0 16 10" refX="1" refY="5" markerWidth="13" markerHeight="8.5" orient="auto">
+    <path d="M 1 5 L 8 1 L 15 5 L 8 9 z" fill="#000000" stroke="#000000" stroke-width="1"/>
+  </marker>
+  <marker id="arr-aggr" viewBox="0 0 16 10" refX="1" refY="5" markerWidth="13" markerHeight="8.5" orient="auto">
+    <path d="M 1 5 L 8 1 L 15 5 L 8 9 z" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  </marker>
+  <pattern id="hatch-diag" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <line x1="0" y1="0" x2="0" y2="8" stroke="#666666" stroke-width="1.0"/>
+  </pattern>
+  <pattern id="hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+    <line x1="0" y1="0" x2="0" y2="7" stroke="#999999" stroke-width="0.9"/>
+  </pattern>
+</defs>
+<rect x="0" y="0" width="1180" height="770" fill="#FFFFFF"/>
+  <text x="590.0" y="24" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#000000">UML Deployment Diagram — GhostDriver Distributed Two-Node Topology</text>
+  <text x="590.0" y="40" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.5" fill="#333333">OMG UML 2.5 3D deployment nodes, execution environments, artifacts, and communication paths (main @ f93f0f9)</text>
+  <polygon points="30.0,110.0 44.0,96.0 374.0,96.0 360.0,110.0" fill="#EDEDED" stroke="#000000" stroke-width="1.4"/>
+  <polygon points="360.0,110.0 374.0,96.0 374.0,656.0 360.0,670.0" fill="#DCDCDC" stroke="#000000" stroke-width="1.4"/>
+  <rect x="30.0" y="110.0" width="330.0" height="560.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <text x="195.0" y="126.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#333333">«device — Laptop (No GPU Required)»</text>
+  <text x="195.0" y="141.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">Node A: Operator Workstation</text>
+  <line x1="30.0" y1="148.0" x2="360.0" y2="148.0" stroke="#000000" stroke-width="0.9"/>
+  <polygon points="48.0,172.0 56.0,164.0 350.0,164.0 342.0,172.0" fill="#EDEDED" stroke="#000000" stroke-width="1.4"/>
+  <polygon points="342.0,172.0 350.0,164.0 350.0,284.0 342.0,292.0" fill="#DCDCDC" stroke="#000000" stroke-width="1.4"/>
+  <rect x="48.0" y="172.0" width="294.0" height="120.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <text x="195.0" y="188.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#333333">«executionEnvironment»</text>
+  <text x="195.0" y="203.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">Chromium / Chrome Browser</text>
+  <line x1="48.0" y1="210.0" x2="342.0" y2="210.0" stroke="#000000" stroke-width="0.9"/>
+  <rect x="64.0" y="222.0" width="262.0" height="54.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <path d="M 310 227 L 318 227 L 322 231 L 322 241 L 310 241 Z" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 318 227 L 318 231 L 322 231" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <text x="72.0" y="236.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" font-style="normal" fill="#333333">«artifact»</text>
+  <text x="72.0" y="249.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" font-style="normal" fill="#000000">frontend/dist (React 19 SPA)</text>
+  <text x="72.0" y="262.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#333333">Zustand 5, WebRTC client, 20 Hz Keyboard/Gamepad</text>
+  <polygon points="48.0,332.0 56.0,324.0 350.0,324.0 342.0,332.0" fill="#EDEDED" stroke="#000000" stroke-width="1.4"/>
+  <polygon points="342.0,332.0 350.0,324.0 350.0,499.0 342.0,507.0" fill="#DCDCDC" stroke="#000000" stroke-width="1.4"/>
+  <rect x="48.0" y="332.0" width="294.0" height="175.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <text x="195.0" y="348.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#333333">«executionEnvironment»</text>
+  <text x="195.0" y="363.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">Node.js &gt;= 22.12 Runtime</text>
+  <line x1="48.0" y1="370.0" x2="342.0" y2="370.0" stroke="#000000" stroke-width="0.9"/>
+  <rect x="64.0" y="382.0" width="262.0" height="50.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <path d="M 310 387 L 318 387 L 322 391 L 322 401 L 310 401 Z" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 318 387 L 318 391 L 322 391" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <text x="72.0" y="396.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" font-style="normal" fill="#333333">«artifact»</text>
+  <text x="72.0" y="409.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" font-style="normal" fill="#000000">backend/src/server.js &amp; vehicle-hub.js</text>
+  <text x="72.0" y="422.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#333333">Express 4 + Socket.IO 4 + Watchdogs</text>
+  <rect x="64.0" y="442.0" width="262.0" height="50.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <path d="M 310 447 L 318 447 L 322 451 L 322 461 L 310 461 Z" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 318 447 L 318 451 L 322 451" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <text x="72.0" y="456.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" font-style="normal" fill="#333333">«artifact»</text>
+  <text x="72.0" y="469.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" font-style="normal" fill="#000000">backend/.env (Git-Ignored)</text>
+  <text x="72.0" y="482.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#333333">DASHBOARD_TOKEN, SENDER_TOKEN, TURN</text>
+  <polygon points="48.0,542.0 56.0,534.0 350.0,534.0 342.0,542.0" fill="#EDEDED" stroke="#000000" stroke-width="1.4"/>
+  <polygon points="342.0,542.0 350.0,534.0 350.0,642.0 342.0,650.0" fill="#DCDCDC" stroke="#000000" stroke-width="1.4"/>
+  <rect x="48.0" y="542.0" width="294.0" height="108.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <text x="195.0" y="558.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#333333">«executionEnvironment»</text>
+  <text x="195.0" y="573.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">cloudflared Daemon</text>
+  <line x1="48.0" y1="580.0" x2="342.0" y2="580.0" stroke="#000000" stroke-width="0.9"/>
+  <rect x="64.0" y="592.0" width="262.0" height="44.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <path d="M 310 597 L 318 597 L 322 601 L 322 611 L 310 611 Z" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 318 597 L 318 601 L 322 601" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <text x="72.0" y="606.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" font-style="normal" fill="#333333">«artifact»</text>
+  <text x="72.0" y="619.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" font-style="normal" fill="#000000">Quick Tunnel Ingress</text>
+  <text x="72.0" y="632.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#333333">Exposes 127.0.0.1:4000 via HTTPS/WSS</text>
+  <polygon points="425.0,110.0 439.0,96.0 724.0,96.0 710.0,110.0" fill="#EDEDED" stroke="#000000" stroke-width="1.4"/>
+  <polygon points="710.0,110.0 724.0,96.0 724.0,486.0 710.0,500.0" fill="#DCDCDC" stroke="#000000" stroke-width="1.4"/>
+  <rect x="425.0" y="110.0" width="285.0" height="390.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <text x="567.5" y="126.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#333333">«network / relay infrastructure»</text>
+  <text x="567.5" y="141.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">Public Internet / NAT Boundary</text>
+  <line x1="425.0" y1="148.0" x2="710.0" y2="148.0" stroke="#000000" stroke-width="0.9"/>
+  <polygon points="443.0,172.0 451.0,164.0 700.0,164.0 692.0,172.0" fill="#EDEDED" stroke="#000000" stroke-width="1.4"/>
+  <polygon points="692.0,172.0 700.0,164.0 700.0,294.0 692.0,302.0" fill="#DCDCDC" stroke="#000000" stroke-width="1.4"/>
+  <rect x="443.0" y="172.0" width="249.0" height="130.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <text x="567.5" y="188.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#333333">«executionEnvironment»</text>
+  <text x="567.5" y="203.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">External STUN / TURN Server</text>
+  <line x1="443.0" y1="210.0" x2="692.0" y2="210.0" stroke="#000000" stroke-width="0.9"/>
+  <rect x="459.0" y="224.0" width="217.0" height="60.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <path d="M 660 229 L 668 229 L 672 233 L 672 243 L 660 243 Z" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 668 229 L 668 233 L 672 233" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <text x="467.0" y="238.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" font-style="normal" fill="#333333">«artifact»</text>
+  <text x="467.0" y="251.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" font-style="normal" fill="#000000">ICE / TURN Media Relay</text>
+  <text x="467.0" y="264.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#333333">RFC 8445 / RFC 8656 (optional relayOnly)</text>
+  <polygon points="443.0,342.0 451.0,334.0 700.0,334.0 692.0,342.0" fill="#EDEDED" stroke="#000000" stroke-width="1.4"/>
+  <polygon points="692.0,342.0 700.0,334.0 700.0,468.0 692.0,476.0" fill="#DCDCDC" stroke="#000000" stroke-width="1.4"/>
+  <rect x="443.0" y="342.0" width="249.0" height="134.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <text x="567.5" y="358.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#333333">«executionEnvironment»</text>
+  <text x="567.5" y="373.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">Cloudflare Edge Network</text>
+  <line x1="443.0" y1="380.0" x2="692.0" y2="380.0" stroke="#000000" stroke-width="0.9"/>
+  <rect x="459.0" y="394.0" width="217.0" height="64.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <path d="M 660 399 L 668 399 L 672 403 L 672 413 L 660 413 Z" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 668 399 L 668 403 L 672 403" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <text x="467.0" y="408.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" font-style="normal" fill="#333333">«artifact»</text>
+  <text x="467.0" y="421.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" font-style="normal" fill="#000000">Ephemeral Quick Tunnel</text>
+  <text x="467.0" y="434.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#333333">https://*.trycloudflare.com (WSS only)</text>
+  <polygon points="425.0,540.0 435.0,530.0 720.0,530.0 710.0,540.0" fill="#EDEDED" stroke="#000000" stroke-width="1.4" stroke-dasharray="5,4"/>
+  <polygon points="710.0,540.0 720.0,530.0 720.0,660.0 710.0,670.0" fill="#DCDCDC" stroke="#000000" stroke-width="1.4" stroke-dasharray="5,4"/>
+  <rect x="425.0" y="540.0" width="285.0" height="130.0" fill="#FAFAFA" stroke="#000000" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="567.5" y="556.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#333333">«planned — post-midterm»</text>
+  <text x="567.5" y="571.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">Planned Production Extensions</text>
+  <line x1="425.0" y1="578.0" x2="710.0" y2="578.0" stroke="#000000" stroke-width="0.9" stroke-dasharray="5,4"/>
+  <text x="440.0" y="596.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">- Named Cloudflare Tunnel (stable URL)</text>
+  <text x="440.0" y="614.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">- Self-hosted Coturn TURN + NVENC H.264</text>
+  <text x="440.0" y="632.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">- NTP / PTP Cross-Host Clock Sync</text>
+  <text x="440.0" y="650.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">- Depth Anything V2 &amp; Custom UE 4.26 Maps</text>
+  <polygon points="785.0,110.0 799.0,96.0 1159.0,96.0 1145.0,110.0" fill="#EDEDED" stroke="#000000" stroke-width="1.4"/>
+  <polygon points="1145.0,110.0 1159.0,96.0 1159.0,656.0 1145.0,670.0" fill="#DCDCDC" stroke="#000000" stroke-width="1.4"/>
+  <rect x="785.0" y="110.0" width="360.0" height="560.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <text x="965.0" y="126.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#333333">«device — Win x64/Linux + NVIDIA CUDA»</text>
+  <text x="965.0" y="141.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">Node B: Remote GPU Simulation Host</text>
+  <line x1="785.0" y1="148.0" x2="1145.0" y2="148.0" stroke="#000000" stroke-width="0.9"/>
+  <polygon points="803.0,172.0 811.0,164.0 1135.0,164.0 1127.0,172.0" fill="#EDEDED" stroke="#000000" stroke-width="1.4"/>
+  <polygon points="1127.0,172.0 1135.0,164.0 1135.0,444.0 1127.0,452.0" fill="#DCDCDC" stroke="#000000" stroke-width="1.4"/>
+  <rect x="803.0" y="172.0" width="324.0" height="280.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <text x="965.0" y="188.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#333333">«executionEnvironment»</text>
+  <text x="965.0" y="203.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">Python 3.10+ &amp; CUDA SM &gt;= 7.0</text>
+  <line x1="803.0" y1="210.0" x2="1127.0" y2="210.0" stroke="#000000" stroke-width="0.9"/>
+  <rect x="819.0" y="222.0" width="292.0" height="46.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <path d="M 1095 227 L 1103 227 L 1107 231 L 1107 241 L 1095 241 Z" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 1103 227 L 1103 231 L 1107 231" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <text x="827.0" y="236.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" font-style="normal" fill="#333333">«artifact»</text>
+  <text x="827.0" y="249.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" font-style="normal" fill="#000000">bridge.py &amp; Research v1 Modules</text>
+  <text x="827.0" y="262.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#333333">aiortc, control_state, research, comparison</text>
+  <rect x="819.0" y="278.0" width="292.0" height="46.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <path d="M 1095 283 L 1103 283 L 1107 287 L 1107 297 L 1095 297 Z" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 1103 283 L 1103 287 L 1107 287" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <text x="827.0" y="292.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" font-style="normal" fill="#333333">«artifact»</text>
+  <text x="827.0" y="305.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" font-style="normal" fill="#000000">vendor/raft/ &amp; precision.py</text>
+  <text x="827.0" y="318.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#333333">RAFT-Small (K=6), FP16 AMP + 3-strike FP32</text>
+  <rect x="819.0" y="334.0" width="292.0" height="46.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <path d="M 1095 339 L 1103 339 L 1107 343 L 1107 353 L 1095 353 Z" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 1103 339 L 1103 343 L 1107 343" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <text x="827.0" y="348.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" font-style="normal" fill="#333333">«artifact»</text>
+  <text x="827.0" y="361.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" font-style="normal" fill="#000000">best.pt (6.23 MiB) &amp; raft-small.pth</text>
+  <text x="827.0" y="374.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#333333">SHA-256 verified weights (3.80 MiB RAFT)</text>
+  <rect x="819.0" y="390.0" width="292.0" height="48.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <path d="M 1095 395 L 1103 395 L 1107 399 L 1107 409 L 1095 409 Z" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 1103 395 L 1103 399 L 1107 399" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <text x="827.0" y="404.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" font-style="normal" fill="#333333">«artifact»</text>
+  <text x="827.0" y="417.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" font-style="normal" fill="#000000">recordings/&lt;trial_id&gt;/ &amp; Evaluators</text>
+  <text x="827.0" y="430.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#333333">manifest.json, events.jsonl, frames-*.npz</text>
+  <polygon points="803.0,496.0 811.0,488.0 1135.0,488.0 1127.0,496.0" fill="#EDEDED" stroke="#000000" stroke-width="1.4"/>
+  <polygon points="1127.0,496.0 1135.0,488.0 1135.0,642.0 1127.0,650.0" fill="#DCDCDC" stroke="#000000" stroke-width="1.4"/>
+  <rect x="803.0" y="496.0" width="324.0" height="154.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <text x="965.0" y="512.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#333333">«executionEnvironment — UE 4.26 Async»</text>
+  <text x="965.0" y="527.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">CARLA Simulator v0.9.15 / v0.9.16</text>
+  <line x1="803.0" y1="534.0" x2="1127.0" y2="534.0" stroke="#000000" stroke-width="0.9"/>
+  <rect x="819.0" y="546.0" width="292.0" height="42.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <path d="M 1095 551 L 1103 551 L 1107 555 L 1107 565 L 1095 565 Z" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 1103 551 L 1103 555 L 1107 555" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <text x="827.0" y="560.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" font-style="normal" fill="#333333">«artifact»</text>
+  <text x="827.0" y="573.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" font-style="normal" fill="#000000">Town10HD &amp; Ego Vehicle (Model 3)</text>
+  <text x="827.0" y="586.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#333333">RGB 640x360 + Collision/Obstacle/Lane</text>
+  <rect x="819.0" y="596.0" width="292.0" height="42.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <path d="M 1095 601 L 1103 601 L 1107 605 L 1107 615 L 1095 615 Z" fill="#FFFFFF" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 1103 601 L 1103 605 L 1107 605" fill="none" stroke="#000000" stroke-width="1.0"/>
+  <text x="827.0" y="610.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" font-style="normal" fill="#333333">«artifact»</text>
+  <text x="827.0" y="623.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.3" font-weight="bold" font-style="normal" fill="#000000">Traffic Manager &amp; Scenario Actors</text>
+  <text x="827.0" y="636.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#333333">Private 127.0.0.1:2000 (RPC) &amp; :8000 (TM)</text>
+  <line x1="195.0" y1="292.0" x2="195.0" y2="332.0" stroke="#000000" stroke-width="1.5"/>
+  <rect x="139.5" y="303.5" width="111.0" height="17.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="195.0" y="315.2" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="normal" font-style="normal" fill="#000000">«Localhost WS :4000»</text>
+  <line x1="195.0" y1="507.0" x2="195.0" y2="542.0" stroke="#000000" stroke-width="1.5"/>
+  <rect x="134.3" y="515.5" width="121.3" height="17.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="195.0" y="527.2" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="normal" font-style="normal" fill="#000000">«Localhost HTTP :4000»</text>
+  <line x1="350.0" y1="228.0" x2="443.0" y2="228.0" stroke="#000000" stroke-width="1.7"/>
+  <rect x="364.3" y="199.0" width="63.4" height="26.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="396.0" y="209.7" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">«DTLS-SRTP»</text>
+  <text x="396.0" y="220.7" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">WebRTC</text>
+  <line x1="700.0" y1="228.0" x2="803.0" y2="228.0" stroke="#000000" stroke-width="1.7"/>
+  <rect x="719.3" y="199.0" width="63.4" height="26.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="751.0" y="209.7" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">«DTLS-SRTP»</text>
+  <text x="751.0" y="220.7" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">WebRTC</text>
+  <polyline points="195.0,110.0 195.0,68.0 965.0,68.0 965.0,110.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="miter" stroke-dasharray="5,4"/>
+  <rect x="364.8" y="59.5" width="430.5" height="17.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.9"/>
+  <text x="580.0" y="71.2" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="normal" font-style="normal" fill="#000000">«Direct ICE P2P DTLS-SRTP Video (30 Hz max; bypasses TURN relay when NAT permits)»</text>
+  <polyline points="350.0,593.0 392.0,593.0 392.0,413.0 443.0,413.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linejoin="miter"/>
+  <rect x="365.3" y="487.0" width="53.4" height="26.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="392.0" y="497.6" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">«TLS 1.3»</text>
+  <text x="392.0" y="508.6" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Tunnel</text>
+  <polyline points="700.0,413.0 750.0,413.0 750.0,308.0 803.0,308.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linejoin="miter"/>
+  <rect x="718.3" y="351.0" width="63.4" height="26.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="750.0" y="361.6" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">«HTTPS/WSS»</text>
+  <text x="750.0" y="372.6" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">certifi TLS</text>
+  <line x1="965.0" y1="452.0" x2="965.0" y2="496.0" stroke="#000000" stroke-width="1.6"/>
+  <rect x="819.3" y="465.5" width="291.4" height="17.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="965.0" y="477.2" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="normal" font-style="normal" fill="#000000">«Localhost TCP :2000 (RPC) &amp; :8000 (TM) — Never Public»</text>
+  <rect x="30.0" y="698.0" width="1129.0" height="44.0" fill="#F8F8F8" stroke="#000000" stroke-width="1.0"/>
+  <text x="44.0" y="716.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.0" font-weight="normal" font-style="normal" fill="#000000">Single-Host Co-Location Note: Setting BACKEND_URL=http://127.0.0.1:4000 deploys Node A and Node B on a single GPU workstation without cloudflared.</text>
+  <text x="44.0" y="732.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.0" font-weight="normal" font-style="normal" fill="#000000">Security Invariant: CARLA RPC ports (2000-2002, 8000) remain bound strictly to 127.0.0.1 on Node B; zero credentials are persisted in browser web storage.</text>
+</svg>

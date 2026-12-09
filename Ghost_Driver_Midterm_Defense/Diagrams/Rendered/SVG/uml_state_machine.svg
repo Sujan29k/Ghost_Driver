@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 690" width="1120" height="690">
+<defs>
+  <marker id="arr-solid" viewBox="0 0 10 8" refX="9.2" refY="4" markerWidth="8.5" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 4 L 0 8 z" fill="#000000"/>
+  </marker>
+  <marker id="arr-open" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="9" markerHeight="7.5" orient="auto-start-reverse">
+    <path d="M 1 0.8 L 9.2 4 L 1 7.2" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"/>
+  </marker>
+  <marker id="arr-inherit" viewBox="0 0 12 10" refX="11" refY="5" markerWidth="11" markerHeight="9.5" orient="auto-start-reverse">
+    <path d="M 0.5 0.5 L 11 5 L 0.5 9.5 z" fill="#FFFFFF" stroke="#000000" stroke-width="1.3"/>
+  </marker>
+  <marker id="arr-comp" viewBox="0 0 16 10" refX="1" refY="5" markerWidth="13" markerHeight="8.5" orient="auto">
+    <path d="M 1 5 L 8 1 L 15 5 L 8 9 z" fill="#000000" stroke="#000000" stroke-width="1"/>
+  </marker>
+  <marker id="arr-aggr" viewBox="0 0 16 10" refX="1" refY="5" markerWidth="13" markerHeight="8.5" orient="auto">
+    <path d="M 1 5 L 8 1 L 15 5 L 8 9 z" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  </marker>
+  <pattern id="hatch-diag" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <line x1="0" y1="0" x2="0" y2="8" stroke="#666666" stroke-width="1.0"/>
+  </pattern>
+  <pattern id="hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+    <line x1="0" y1="0" x2="0" y2="7" stroke="#999999" stroke-width="0.9"/>
+  </pattern>
+</defs>
+<rect x="0" y="0" width="1120" height="690" fill="#FFFFFF"/>
+  <text x="560.0" y="24" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#000000">UML State Machine Diagram — Five-State Driving Authority Controller</text>
+  <text x="560.0" y="40" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.5" fill="#333333">OMG UML 2.5 state compartments and guarded transitions verified from vehicle-hub.js, control_state.py, and research.py</text>
+  <circle cx="560.0" cy="74.0" r="7" fill="#000000"/>
+  <line x1="560.0" y1="81.0" x2="560.0" y2="108.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="586.2" y="83.5" width="167.6" height="17.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="670.0" y="95.3" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="normal" font-style="normal" fill="#000000">vehicle:join / connect / reset</text>
+  <rect x="370.0" y="108.0" width="380.0" height="92.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.6" rx="10" ry="10"/>
+  <line x1="370.0" y1="134.0" x2="750.0" y2="134.0" stroke="#000000" stroke-width="1.1"/>
+  <text x="560.0" y="125.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">STOPPED  [stopped = true, latched = true]</text>
+  <text x="380.0" y="149.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">entry / autopilot := False; brake := 1.0; generation++</text>
+  <text x="380.0" y="163.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">do / allow Reverse gate (v &lt;= 1 km/h), route, scenario reset</text>
+  <text x="380.0" y="177.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">do / block manual actuation writes to CARLA</text>
+  <rect x="40.0" y="290.0" width="385.0" height="106.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.6" rx="10" ry="10"/>
+  <line x1="40.0" y1="316.0" x2="425.0" y2="316.0" stroke="#000000" stroke-width="1.1"/>
+  <text x="232.5" y="307.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">MANUAL  [stopped = false, latched = false]</text>
+  <text x="50.0" y="331.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">entry / autopilot := False; latched := False</text>
+  <text x="50.0" y="345.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">do / apply 20 Hz W/A/S/D or Gamepad (Forward / Reverse)</text>
+  <text x="50.0" y="359.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">do / enforce brake priority (brake &gt; 0 =&gt; throttle = 0)</text>
+  <text x="50.0" y="373.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">do / monitor 750 ms control watchdog</text>
+  <rect x="695.0" y="290.0" width="385.0" height="106.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.6" rx="10" ry="10"/>
+  <line x1="695.0" y1="316.0" x2="1080.0" y2="316.0" stroke="#000000" stroke-width="1.1"/>
+  <text x="887.5" y="307.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">AUTONOMOUS  [stopped = false, latched = false]</text>
+  <text x="705.0" y="331.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">entry / tm.set_path(300m); set_autopilot(True, :8000)</text>
+  <text x="705.0" y="345.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">do / require 10 Hz vehicle:supervise (750 ms watchdog)</text>
+  <text x="705.0" y="359.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">do / run 20 Hz 7-rule TakeoverPolicy (mid-run hazards OK)</text>
+  <text x="705.0" y="373.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">do / reject manual control:direct packets</text>
+  <rect x="40.0" y="502.0" width="430.0" height="96.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.6" rx="10" ry="10"/>
+  <line x1="40.0" y1="528.0" x2="470.0" y2="528.0" stroke="#000000" stroke-width="1.1"/>
+  <text x="255.0" y="519.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">TAKEOVER_REQUESTED  [stopped = true, latched = true]</text>
+  <text x="50.0" y="543.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">entry / autopilot := False; brake := 1.0; generation++</text>
+  <text x="50.0" y="557.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">entry / emit triggerNs; await dashboard research:notice</text>
+  <text x="50.0" y="571.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">do / forbid direct jump to AUTONOMOUS (must ack MANUAL)</text>
+  <rect x="650.0" y="502.0" width="430.0" height="96.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.6" rx="10" ry="10"/>
+  <line x1="650.0" y1="528.0" x2="1080.0" y2="528.0" stroke="#000000" stroke-width="1.1"/>
+  <text x="865.0" y="519.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#000000">EMERGENCY_STOP  [stopped = true, latched = true]</text>
+  <text x="660.0" y="543.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">entry / safetyEpoch++; generation++; cancel in-flight RPCs</text>
+  <text x="660.0" y="557.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">entry / autopilot := False; brake := 1.0; latched := True</text>
+  <text x="660.0" y="571.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">do / reject unacknowledged telemetry unlatch</text>
+  <polyline points="370.0,146.0 175.0,146.0 175.0,290.0" fill="none" stroke="#000000" stroke-width="1.3" stroke-linejoin="miter" marker-end="url(#arr-solid)"/>
+  <rect x="109.2" y="198.5" width="131.6" height="27.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="175.0" y="209.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="normal" font-style="normal" fill="#000000">research:command(MANUAL)</text>
+  <text x="175.0" y="221.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="normal" font-style="normal" fill="#000000">[fresh video &amp; owned]</text>
+  <polyline points="310.0,290.0 310.0,232.0 455.0,232.0 455.0,200.0" fill="none" stroke="#000000" stroke-width="1.3" stroke-linejoin="miter" marker-end="url(#arr-solid)"/>
+  <rect x="318.6" y="218.5" width="118.9" height="27.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="378.0" y="229.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">stop / 750ms timeout /</text>
+  <text x="378.0" y="240.9" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">disconnect / config</text>
+  <polyline points="750.0,146.0 945.0,146.0 945.0,290.0" fill="none" stroke="#000000" stroke-width="1.3" stroke-linejoin="miter" marker-end="url(#arr-solid)"/>
+  <rect x="866.3" y="198.5" width="157.4" height="27.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="945.0" y="209.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="normal" font-style="normal" fill="#000000">research:command(AUTONOMOUS)</text>
+  <text x="945.0" y="221.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="normal" font-style="normal" fill="#000000">[10 safety preconditions met]</text>
+  <polyline points="810.0,290.0 810.0,232.0 665.0,232.0 665.0,200.0" fill="none" stroke="#000000" stroke-width="1.3" stroke-linejoin="miter" marker-end="url(#arr-solid)"/>
+  <rect x="692.6" y="218.5" width="98.7" height="27.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="742.0" y="229.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">route complete /</text>
+  <text x="742.0" y="240.9" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">750ms sup. timeout</text>
+  <line x1="695.0" y1="343.0" x2="425.0" y2="343.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="496.8" y="329.5" width="126.5" height="27.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="560.0" y="340.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="normal" font-style="normal" fill="#000000">operator Take Manual</text>
+  <text x="560.0" y="352.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="normal" font-style="normal" fill="#000000">/ log operator takeover</text>
+  <polyline points="745.0,396.0 745.0,434.0 355.0,434.0 355.0,502.0" fill="none" stroke="#000000" stroke-width="1.3" stroke-linejoin="miter" marker-end="url(#arr-solid)"/>
+  <rect x="520.6" y="420.5" width="248.8" height="27.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="645.0" y="431.3" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.6" font-weight="normal" font-style="normal" fill="#000000">TakeoverPolicy fired [7 rules: collision, sensor,</text>
+  <text x="645.0" y="442.8" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.6" font-weight="normal" font-style="normal" fill="#000000">weather, hazard, dev, block, stall] / brake := 1.0</text>
+  <line x1="175.0" y1="502.0" x2="175.0" y2="396.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="100.4" y="434.5" width="149.1" height="27.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="175.0" y="445.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">ack research:command(MANUAL)</text>
+  <text x="175.0" y="456.9" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">/ log takeover:acknowledged</text>
+  <line x1="945.0" y1="396.0" x2="945.0" y2="502.0" stroke="#000000" stroke-width="1.3" marker-end="url(#arr-solid)"/>
+  <rect x="862.9" y="434.5" width="164.2" height="27.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="945.0" y="445.4" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Space / E-Stop (from ANY state)</text>
+  <text x="945.0" y="456.9" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">/ safetyEpoch++; generation++</text>
+  <polyline points="425.0,382.0 496.0,382.0 496.0,545.0 650.0,545.0" fill="none" stroke="#000000" stroke-width="1.3" stroke-linejoin="miter" marker-end="url(#arr-solid)"/>
+  <rect x="533.5" y="536.5" width="77.0" height="17.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="572.0" y="548.1" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" font-style="normal" fill="#000000">Space / E-Stop</text>
+  <polyline points="865.0,598.0 865.0,624.0 22.0,624.0 22.0,343.0 40.0,343.0" fill="none" stroke="#000000" stroke-width="1.3" stroke-linejoin="miter" marker-end="url(#arr-solid)"/>
+  <rect x="198.4" y="615.5" width="523.2" height="17.0" fill="#FFFFFF" stroke="none" stroke-width="0.9"/>
+  <text x="460.0" y="627.2" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="normal" font-style="normal" fill="#000000">Recovery: explicit acked research:command(MANUAL | AUTONOMOUS | STOPPED) once all preconditions hold</text>
+  <rect x="40.0" y="646.0" width="1040.0" height="32.0" fill="#F8F8F8" stroke="#000000" stroke-width="1.0"/>
+  <text x="560.0" y="666.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="normal" font-style="normal" fill="#000000">Safety Invariants: (1) Zero Auto-Resume on reconnect/WebRTC retry;  (2) Direct TAKEOVER_REQUESTED -&gt; AUTONOMOUS forbidden;  (3) Telemetry can NEVER unlatch a stop.</text>
+</svg>

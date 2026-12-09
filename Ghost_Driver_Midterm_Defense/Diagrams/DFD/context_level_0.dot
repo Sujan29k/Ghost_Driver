@@ -1,0 +1,21 @@
+digraph DFD_Level_0_Context {
+  rankdir=LR;
+  graph [fontname="Arial", fontsize=12, bgcolor="white", pad=0.4];
+  node  [fontname="Arial", fontsize=10, color="black", fontcolor="black"];
+  edge  [fontname="Arial", fontsize=9,  color="black", fontcolor="black"];
+
+  Op   [shape=box, style=filled, fillcolor="#F5F5F5", label="Remote Operator"];
+  Res  [shape=box, style=filled, fillcolor="#F5F5F5", label="Research Evaluator"];
+  P0   [shape=circle, width=2.4, fixedsize=true, label="0\n----------------\nGhostDriver\nTeleoperation &\nResearch System"];
+  Carla[shape=box, style=filled, fillcolor="#F5F5F5", label="CARLA Simulator\n(v0.9.15 / v0.9.16)"];
+  Turn [shape=box, style=filled, fillcolor="#F5F5F5", label="External STUN / TURN\nRelay Service"];
+
+  Op -> P0    [label="Auth Token & Ownership Request\nDriving Controls (20 Hz) & E-Stop\nMode & Stream Commands"];
+  P0 -> Op    [label="WebRTC Live / Predicted Video Stream\nSanitized Telemetry, Alerts & Takeover Notices"];
+  Res -> P0   [label="Experiment Config (Delay, Scenario, Policy, Recording)\nOffline Evaluation & Sweep CLI Requests"];
+  P0 -> Res   [label="Trial Archives (manifest.json, events.jsonl, .npz)\nVisual (MAE/PSNR/SSIM) & Task Evaluation Reports"];
+  Carla -> P0 [label="Raw RGB Frames (30 Hz) & Sim Timestamps\nVehicle Kinematics & Safety Sensor Events"];
+  P0 -> Carla [label="VehicleControl Actuation (20 Hz / Brake Latch)\nTM Route, Weather, Hazard & Traffic Commands"];
+  Turn -> P0  [label="ICE Candidates & Relayed Media Packets"];
+  P0 -> Turn  [label="ICE Allocations & DTLS-SRTP Media Stream"];
+}

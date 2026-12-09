@@ -1,9 +1,0 @@
-flowchart LR
-  IN["(I_d, I_p) Resize<=320 >=128\nPad mod 8, Norm [-1,1] (FP32)"] --> FNET["fnet SmallEncoder (AMP FP16)\n128 ch @ 1/8 -> .float()"]
-  IN --> CNET["cnet SmallEncoder (AMP FP16)\nh_0[96], c_inp[64]"]
-  FNET --> CORR["4D CorrBlock Pyramid (FP32)\n4 levels, r=3 -> 196 ch lookup"]
-  CORR --> GRU["SmallUpdateBlock (AMP FP16)\nK=6 iters: MotionEnc[82] + ConvGRU[96] -> FlowHead"]
-  CNET --> GRU
-  GRU --> ACC["coords1 += Delta_f.float() (FP32)"]
-  ACC -.->|"next iter"| CORR
-  ACC --> UP["upflow8 (FP32) + Unpad + Rescale + NaN Gate"]

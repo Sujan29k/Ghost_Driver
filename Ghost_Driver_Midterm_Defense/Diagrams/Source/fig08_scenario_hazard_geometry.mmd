@@ -1,5 +1,0 @@
-flowchart LR
-  EGO["Ego Vehicle (p_ego)"] -->|"~36 m (9 route pts x 4 m)"| WH["Target Hazard Waypoint w_h"]
-  WH --> FRIC["static.trigger.friction\n16m x 10m x 4m, mu={0.8, 0.5, 0.3}"]
-  WH --> PART["Partial Blockage (k=0)\np_h + 0.25*w_lane*r_hat + 0.4z"]
-  WH --> FULL["Full Blockage (k=0,1)\n+/-0.25*w_lane*r_hat + 5k*f_hat + 0.4z"]

@@ -1,0 +1,13 @@
+digraph RAFT_AMP_Workflow {
+  rankdir=LR;
+  graph [fontname="Arial", bgcolor="white"];
+  node  [fontname="Arial", shape=box, color="black"];
+  Prep [label="1. Preprocessing (FP32)\nmax W'=320, min>=128, pad8, [-1,1]"];
+  Fnet [label="2A. SmallEncoder fnet (FP16 AMP)\n1/8 res, 128 ch -> .float()"];
+  Cnet [label="2B. SmallEncoder cnet (FP16 AMP)\nSplit 100->[96,64]"];
+  Corr [label="3. 4D Correlation Pyramid (FORCED FP32)\nC = <F1,F2>/sqrt(128), 4 levels"];
+  GRU  [label="4. Recurrent ConvGRU (K=6, AMP)\n+ FP32 coords1 += delta.float()"];
+  Up   [label="5. Upsample 8x & Finite Gate (FP32)\nCheck isfinite(); NaN -> FP32 retry"];
+  Prep -> Fnet -> Corr -> GRU -> Up;
+  Prep -> Cnet -> GRU;
+}

@@ -1,0 +1,49 @@
+@startuml GhostDriver_Component
+!theme plain
+skinparam monochrome true
+skinparam shadowing false
+skinparam componentStyle uml2
+
+package "Frontend Dashboard (frontend/src)" {
+  [Cockpit UI\n(App, VideoFeed, ResearchPanel,\nTelemetryPanel, EventLogDrawer)] as UI
+  [State & Input Controller\n(vehicleStore, useKeyboard,\nuseConnection, audioAlerts)] as StateInput
+  [WebRTC Media Client\n(useWebRTC, rtcConfig)] as WebRTCClient
+}
+
+package "Backend Safety Hub (backend/src)" {
+  [Auth & HTTP Server\n(server.js, config.js)] as AuthHTTP
+  [Vehicle Hub Broker\n(vehicle-hub.js)] as Hub
+  [Research Protocol Validator\n(research-protocol.js)] as Validator
+}
+
+package "CARLA Edge Bridge & AI Service (carla-service)" {
+  [CARLA Bridge & Media\n(bridge.py, CameraTrack, carla_compat)] as Bridge
+  [Safety & Research Authority\n(control_state, research, routes,\ntakeover, scenarios, traffic)] as Authority
+  [Causal Prediction & Perception\n(comparison, prediction, perception,\nprecision, vendor/raft)] as EdgeAI
+  [Trial Recorder & Evaluators\n(recording, evaluate_trials,\nbenchmark_prediction)] as Eval
+}
+
+component "<<external>>\nCARLA Simulator\n(v0.9.15 / v0.9.16)" as CarlaExt
+
+interface "ISocketIOHub" as ISIO
+interface "IWebRTCMedia" as IRTC
+interface "ICarlaRPC" as ICarla
+
+Hub - ISIO
+Bridge - IRTC
+CarlaExt - ICarla
+
+UI ..> StateInput : <<use>>
+UI ..> WebRTCClient : <<use>>
+StateInput ..> ISIO : <<require>>
+WebRTCClient ..> IRTC : <<require>>
+AuthHTTP ..> Hub : <<delegate>>
+Hub ..> Validator : <<use>>
+Bridge ..> ISIO : <<require>>
+Bridge ..> Authority : <<use>>
+Bridge ..> EdgeAI : <<use>>
+Authority ..> Eval : <<use>>
+EdgeAI ..> Eval : <<use>>
+Bridge ..> ICarla : <<require>>
+Authority ..> ICarla : <<require>>
+@enduml

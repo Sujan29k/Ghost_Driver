@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 760" width="1180" height="760">
+<defs>
+  <marker id="arr-solid" viewBox="0 0 10 8" refX="9.2" refY="4" markerWidth="8.5" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 4 L 0 8 z" fill="#000000"/>
+  </marker>
+  <marker id="arr-open" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="9" markerHeight="7.5" orient="auto-start-reverse">
+    <path d="M 1 0.8 L 9.2 4 L 1 7.2" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"/>
+  </marker>
+  <marker id="arr-inherit" viewBox="0 0 12 10" refX="11" refY="5" markerWidth="11" markerHeight="9.5" orient="auto-start-reverse">
+    <path d="M 0.5 0.5 L 11 5 L 0.5 9.5 z" fill="#FFFFFF" stroke="#000000" stroke-width="1.3"/>
+  </marker>
+  <marker id="arr-comp" viewBox="0 0 16 10" refX="1" refY="5" markerWidth="13" markerHeight="8.5" orient="auto">
+    <path d="M 1 5 L 8 1 L 15 5 L 8 9 z" fill="#000000" stroke="#000000" stroke-width="1"/>
+  </marker>
+  <marker id="arr-aggr" viewBox="0 0 16 10" refX="1" refY="5" markerWidth="13" markerHeight="8.5" orient="auto">
+    <path d="M 1 5 L 8 1 L 15 5 L 8 9 z" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  </marker>
+  <pattern id="hatch-diag" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <line x1="0" y1="0" x2="0" y2="8" stroke="#666666" stroke-width="1.0"/>
+  </pattern>
+  <pattern id="hatch-light" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+    <line x1="0" y1="0" x2="0" y2="7" stroke="#999999" stroke-width="0.9"/>
+  </pattern>
+</defs>
+<rect x="0" y="0" width="1180" height="760" fill="#FFFFFF"/>
+  <text x="590.0" y="24" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#000000">Multi-Threaded Sender Concurrency &amp; Defense-in-Depth Safety Watchdog Architecture</text>
+  <text x="590.0" y="40" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.5" fill="#333333">Verified execution isolation (carla-service/bridge.py, recording.py) and timing guards across Browser, Node Hub, and Python Bridge</text>
+  <rect x="24.0" y="52.0" width="1132.0" height="344.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <rect x="24.0" y="52.0" width="1132.0" height="24.0" fill="#EFEFEF" stroke="#000000" stroke-width="1.4"/>
+  <text x="38.0" y="68.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.8" font-weight="bold" font-style="normal" fill="#000000">(a) CARLA Python Bridge Six-Context Concurrency &amp; Real-Time Actuation Isolation</text>
+  <rect x="42.0" y="198.0" width="1096.0" height="44.0" fill="#F3F3F3" stroke="#000000" stroke-width="1.5"/>
+  <text x="590.0" y="216.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10.0" font-weight="bold" font-style="normal" fill="#000000">SHARED THREAD-SAFE SYNCHRONIZATION BUS (ZERO BLOCKING AI / DISK I/O ON CONTROL PATH)</text>
+  <text x="590.0" y="232.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.4" font-weight="normal" font-style="normal" fill="#000000">image_lock + latest{}   |   FrameHistory (Lock, &lt;=90f / 128 MiB)   |   ControlState.lock (RLock)   |   actuation_lock (RLock)   |   operations Q (maxsize=8)</text>
+  <rect x="42.0" y="88.0" width="348.0" height="92.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"/>
+  <rect x="42.0" y="88.0" width="348.0" height="22.0" fill="#F4F4F4" stroke="#000000" stroke-width="1.2"/>
+  <text x="216.0" y="103.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="bold" font-style="normal" fill="#000000">1. Main Asyncio Event Loop (bridge.py)</text>
+  <text x="50.0" y="124.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Cadence: Event-driven | 5 Hz status | 100 Hz poll</text>
+  <text x="50.0" y="137.5" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Socket.IO AsyncClient (TLS certifi) &amp; aiortc Track</text>
+  <text x="50.0" y="151.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Enforces 2.0 s freshness + epoch/revision checks</text>
+  <text x="50.0" y="164.5" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Invariant: Zero blocking CPU/GPU/disk calls</text>
+  <line x1="216.0" y1="180.0" x2="216.0" y2="198.0" stroke="#000000" stroke-width="1.3" marker-start="url(#arr-solid)" marker-end="url(#arr-solid)"/>
+  <rect x="416.0" y="88.0" width="348.0" height="92.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"/>
+  <rect x="416.0" y="88.0" width="348.0" height="22.0" fill="#F4F4F4" stroke="#000000" stroke-width="1.2"/>
+  <text x="590.0" y="103.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="bold" font-style="normal" fill="#000000">2. CARLA Sensor Callback Thread(s)</text>
+  <text x="424.0" y="124.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Cadence: 30 Hz RGB camera + async safety sensors</text>
+  <text x="424.0" y="137.5" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Appends Observation to FrameHistory (resets &gt;1 s)</text>
+  <text x="424.0" y="151.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Overwrites latest[&#x27;image&#x27;] (latest-only, zero lag)</text>
+  <text x="424.0" y="164.5" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Invariant: O(1) lock hold; never runs AI/encoding</text>
+  <line x1="590.0" y1="180.0" x2="590.0" y2="198.0" stroke="#000000" stroke-width="1.3" marker-start="url(#arr-solid)" marker-end="url(#arr-solid)"/>
+  <rect x="790.0" y="88.0" width="348.0" height="92.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"/>
+  <rect x="790.0" y="88.0" width="348.0" height="22.0" fill="#F4F4F4" stroke="#000000" stroke-width="1.2"/>
+  <text x="964.0" y="103.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="bold" font-style="normal" fill="#000000">3. carla-controls Thread (Safety-Critical)</text>
+  <text x="798.0" y="124.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Cadence: Fixed 20 Hz (50 ms sleep interval)</text>
+  <text x="798.0" y="137.5" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Checks 2.0 s raw/AI freshness &amp; 750 ms watchdogs</text>
+  <text x="798.0" y="151.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Evaluates 7-rule TakeoverPolicy in AUTONOMOUS</text>
+  <text x="798.0" y="164.5" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Invariant: Never starved by YOLO/RAFT or disk I/O</text>
+  <line x1="964.0" y1="180.0" x2="964.0" y2="198.0" stroke="#000000" stroke-width="1.3" marker-start="url(#arr-solid)" marker-end="url(#arr-solid)"/>
+  <rect x="42.0" y="260.0" width="348.0" height="120.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"/>
+  <rect x="42.0" y="260.0" width="348.0" height="22.0" fill="#F4F4F4" stroke="#000000" stroke-width="1.2"/>
+  <text x="216.0" y="275.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="bold" font-style="normal" fill="#000000">4. yolo-inference Thread (Edge AI Worker)</text>
+  <text x="50.0" y="296.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Cadence: Up to --ai-fps (default 30 Hz, max 60 Hz)</text>
+  <text x="50.0" y="311.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Pulls newest frame only (skips stale intermediates)</text>
+  <text x="50.0" y="326.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Executes RAFT-Small (K=6, AMP) / Farnebäck + warp</text>
+  <text x="50.0" y="341.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Runs YOLOv8n (Compare) &amp; post-check is_current()</text>
+  <text x="50.0" y="356.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Invariant: Stalled AI trips 2 s guard -&gt; full brake</text>
+  <line x1="216.0" y1="260.0" x2="216.0" y2="242.0" stroke="#000000" stroke-width="1.3" marker-start="url(#arr-solid)" marker-end="url(#arr-solid)"/>
+  <rect x="416.0" y="260.0" width="348.0" height="120.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"/>
+  <rect x="416.0" y="260.0" width="348.0" height="22.0" fill="#F4F4F4" stroke="#000000" stroke-width="1.2"/>
+  <text x="590.0" y="275.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="bold" font-style="normal" fill="#000000">5. research-operations Thread (RPC Worker)</text>
+  <text x="424.0" y="296.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Bound: queue.Queue(maxsize=8) | 100 ms poll</text>
+  <text x="424.0" y="311.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Serializes all 8 research:apply actions off loop</text>
+  <text x="424.0" y="326.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Captures expectedGeneration at enqueue time</text>
+  <text x="424.0" y="341.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Coordinates Traffic Manager, Routes &amp; Scenarios</text>
+  <text x="424.0" y="356.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Invariant: Safety stop cancels in-flight transition</text>
+  <line x1="590.0" y1="260.0" x2="590.0" y2="242.0" stroke="#000000" stroke-width="1.3" marker-start="url(#arr-solid)" marker-end="url(#arr-solid)"/>
+  <rect x="790.0" y="260.0" width="348.0" height="120.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"/>
+  <rect x="790.0" y="260.0" width="348.0" height="22.0" fill="#F4F4F4" stroke="#000000" stroke-width="1.2"/>
+  <text x="964.0" y="275.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.8" font-weight="bold" font-style="normal" fill="#000000">6. trial-writer Thread (recording.py)</text>
+  <text x="798.0" y="296.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Bounds: events Q=2048 | samples Q=4 | &lt;=2 sets/s</text>
+  <text x="798.0" y="311.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Non-blocking put_nowait(); counts dropped records</text>
+  <text x="798.0" y="326.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Computes FP64 MAE, PSNR &amp; 11x11 Gaussian SSIM</text>
+  <text x="798.0" y="341.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Streams events.jsonl, raw .npz &amp; manifest.json</text>
+  <text x="798.0" y="356.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Invariant: Drops records rather than backpressuring</text>
+  <line x1="964.0" y1="260.0" x2="964.0" y2="242.0" stroke="#000000" stroke-width="1.3" marker-start="url(#arr-solid)" marker-end="url(#arr-solid)"/>
+  <rect x="24.0" y="412.0" width="1132.0" height="330.0" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <rect x="24.0" y="412.0" width="1132.0" height="24.0" fill="#EFEFEF" stroke="#000000" stroke-width="1.4"/>
+  <text x="38.0" y="428.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="10.8" font-weight="bold" font-style="normal" fill="#000000">(b) Defense-in-Depth Multi-Layer Safety Watchdog Bounds (0 ms Instant Focus Guard to 45,000 ms Session Abort)</text>
+  <rect x="36.0" y="446.0" width="250.0" height="22.0" fill="#E8E8E8" stroke="#000000" stroke-width="1.1"/>
+  <text x="42.0" y="461.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.4" font-weight="bold" font-style="normal" fill="#000000">Watchdog / Safety Layer</text>
+  <rect x="286.0" y="446.0" width="150.0" height="22.0" fill="#E8E8E8" stroke="#000000" stroke-width="1.1"/>
+  <text x="292.0" y="461.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.4" font-weight="bold" font-style="normal" fill="#000000">Enforced At</text>
+  <rect x="436.0" y="446.0" width="274.0" height="22.0" fill="#E8E8E8" stroke="#000000" stroke-width="1.1"/>
+  <text x="442.0" y="461.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.4" font-weight="bold" font-style="normal" fill="#000000">Timeout Threshold (Log-Relative Bar)</text>
+  <rect x="710.0" y="446.0" width="434.0" height="22.0" fill="#E8E8E8" stroke="#000000" stroke-width="1.1"/>
+  <text x="716.0" y="461.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.4" font-weight="bold" font-style="normal" fill="#000000">Deterministic Fail-Safe Action &amp; Invariant</text>
+  <rect x="36.0" y="468.0" width="250.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <rect x="286.0" y="468.0" width="150.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <rect x="436.0" y="468.0" width="274.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <rect x="710.0" y="468.0" width="434.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <text x="42.0" y="484.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="bold" font-style="normal" fill="#000000">1. Focus / Blur / Visibility Loss</text>
+  <text x="292.0" y="484.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Frontend Browser</text>
+  <rect x="444.0" y="474.0" width="10.0" height="12.0" fill="#333333" stroke="#000000" stroke-width="0.9"/>
+  <text x="460.0" y="484.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="bold" font-style="normal" fill="#000000">0 ms (Instant)</text>
+  <text x="716.0" y="484.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Clears held keys &amp; emits immediate brake=1.0</text>
+  <rect x="36.0" y="492.0" width="250.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <rect x="286.0" y="492.0" width="150.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <rect x="436.0" y="492.0" width="274.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <rect x="710.0" y="492.0" width="434.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <text x="42.0" y="508.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="bold" font-style="normal" fill="#000000">2. Manual Control Watchdog</text>
+  <text x="292.0" y="508.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Hub &amp; Python Sender</text>
+  <rect x="444.0" y="498.0" width="56.0" height="12.0" fill="#333333" stroke="#000000" stroke-width="0.9"/>
+  <text x="506.0" y="508.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="bold" font-style="normal" fill="#000000">750 ms (mono)</text>
+  <text x="716.0" y="508.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Latches brake=1.0, mode=STOPPED, generation++</text>
+  <rect x="36.0" y="516.0" width="250.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <rect x="286.0" y="516.0" width="150.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <rect x="436.0" y="516.0" width="274.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <rect x="710.0" y="516.0" width="434.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <text x="42.0" y="532.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="bold" font-style="normal" fill="#000000">3. Autonomy Supervision Pulse</text>
+  <text x="292.0" y="532.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Hub (10 Hz) -&gt; Sender</text>
+  <rect x="444.0" y="522.0" width="56.0" height="12.0" fill="#333333" stroke="#000000" stroke-width="0.9"/>
+  <text x="506.0" y="532.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="bold" font-style="normal" fill="#000000">750 ms (mono)</text>
+  <text x="716.0" y="532.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Disables CARLA TM autopilot + latches brake=1.0</text>
+  <rect x="36.0" y="540.0" width="250.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <rect x="286.0" y="540.0" width="150.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <rect x="436.0" y="540.0" width="274.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <rect x="710.0" y="540.0" width="434.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <text x="42.0" y="556.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="bold" font-style="normal" fill="#000000">4. Direction-Switch Freshness</text>
+  <text x="292.0" y="556.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Node Backend Hub</text>
+  <rect x="444.0" y="546.0" width="78.0" height="12.0" fill="#333333" stroke="#000000" stroke-width="0.9"/>
+  <text x="528.0" y="556.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="bold" font-style="normal" fill="#000000">1,500 ms</text>
+  <text x="716.0" y="556.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Blocks Forward/Reverse change if telemetry stale</text>
+  <rect x="36.0" y="564.0" width="250.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <rect x="286.0" y="564.0" width="150.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <rect x="436.0" y="564.0" width="274.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <rect x="710.0" y="564.0" width="434.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <text x="42.0" y="580.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="bold" font-style="normal" fill="#000000">5. Camera &amp; AI Output Freshness</text>
+  <text x="292.0" y="580.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Python Sender (x3)</text>
+  <rect x="444.0" y="570.0" width="92.0" height="12.0" fill="#333333" stroke="#000000" stroke-width="0.9"/>
+  <text x="542.0" y="580.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="bold" font-style="normal" fill="#000000">2,000 ms (mono)</text>
+  <text x="716.0" y="580.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Halts CameraTrack, latches brake=1, ready=False</text>
+  <rect x="36.0" y="588.0" width="250.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <rect x="286.0" y="588.0" width="150.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <rect x="436.0" y="588.0" width="274.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <rect x="710.0" y="588.0" width="434.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <text x="42.0" y="604.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="bold" font-style="normal" fill="#000000">6. Decoded-Frame Stall Guard</text>
+  <text x="292.0" y="604.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Frontend useWebRTC</text>
+  <rect x="444.0" y="594.0" width="116.0" height="12.0" fill="#777777" stroke="#000000" stroke-width="0.9"/>
+  <text x="566.0" y="604.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="bold" font-style="normal" fill="#000000">4,000 ms</text>
+  <text x="716.0" y="604.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Closes RTCPeerConnection, latches stop, 3x retry</text>
+  <rect x="36.0" y="612.0" width="250.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <rect x="286.0" y="612.0" width="150.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <rect x="436.0" y="612.0" width="274.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <rect x="710.0" y="612.0" width="434.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <text x="42.0" y="628.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="bold" font-style="normal" fill="#000000">7. Frame Heartbeat Watchdog</text>
+  <text x="292.0" y="628.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Node Backend Hub</text>
+  <rect x="444.0" y="618.0" width="128.0" height="12.0" fill="#777777" stroke="#000000" stroke-width="0.9"/>
+  <text x="578.0" y="628.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="bold" font-style="normal" fill="#000000">5,000 ms</text>
+  <text x="716.0" y="628.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Stops stream + latches brake=1 (stream:ready)</text>
+  <rect x="36.0" y="636.0" width="250.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <rect x="286.0" y="636.0" width="150.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <rect x="436.0" y="636.0" width="274.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <rect x="710.0" y="636.0" width="434.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <text x="42.0" y="652.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="bold" font-style="normal" fill="#000000">8. Provider Status Timeout</text>
+  <text x="292.0" y="652.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Node Backend Hub</text>
+  <rect x="444.0" y="642.0" width="136.0" height="12.0" fill="#777777" stroke="#000000" stroke-width="0.9"/>
+  <text x="586.0" y="652.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="bold" font-style="normal" fill="#000000">6,000 ms</text>
+  <text x="716.0" y="652.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Drops vehicle, releases owner, prompts re-register</text>
+  <rect x="36.0" y="660.0" width="250.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <rect x="286.0" y="660.0" width="150.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <rect x="436.0" y="660.0" width="274.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <rect x="710.0" y="660.0" width="434.0" height="24.0" fill="#FFFFFF" stroke="#000000" stroke-width="0.8"/>
+  <text x="42.0" y="676.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="bold" font-style="normal" fill="#000000">9. Research RPC Ack Timeout</text>
+  <text x="292.0" y="676.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Sender (7s) / Hub (8s)</text>
+  <rect x="444.0" y="666.0" width="148.0" height="12.0" fill="#777777" stroke="#000000" stroke-width="0.9"/>
+  <text x="598.0" y="676.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="bold" font-style="normal" fill="#000000">7,000 / 8,000 ms</text>
+  <text x="716.0" y="676.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Rejects pending operation + latches full brake</text>
+  <rect x="36.0" y="684.0" width="250.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <rect x="286.0" y="684.0" width="150.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <rect x="436.0" y="684.0" width="274.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <rect x="710.0" y="684.0" width="434.0" height="24.0" fill="#FAFAFA" stroke="#000000" stroke-width="0.8"/>
+  <text x="42.0" y="700.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.2" font-weight="bold" font-style="normal" fill="#000000">10. WebRTC Setup Negotiation</text>
+  <text x="292.0" y="700.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Hub &amp; Browser</text>
+  <rect x="444.0" y="690.0" width="184.0" height="12.0" fill="#777777" stroke="#000000" stroke-width="0.9"/>
+  <text x="634.0" y="700.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="bold" font-style="normal" fill="#000000">45,000 ms</text>
+  <text x="716.0" y="700.0" text-anchor="start" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="normal" font-style="normal" fill="#000000">Aborts pending session + leaves stop latched</text>
+  <text x="590.0" y="732.0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9.4" font-weight="normal" font-style="normal" fill="#000000">Structural Safety Invariants: (1) Zero Auto-Resume on reconnect/WebRTC retry;  (2) safetyEpoch++ &amp; generation++ cancel late RPC acks;  (3) Telemetry never unlatches.</text>
+</svg>
