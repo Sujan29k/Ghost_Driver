@@ -1,0 +1,54 @@
+@startuml GhostDriver_Use_Case
+!theme plain
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+left to right direction
+
+actor "Remote Operator" as Operator
+actor "Research Evaluator" as Researcher
+actor "CARLA Simulator\n(v0.9.15 / v0.9.16)" as Carla
+actor "STUN / TURN\nRelay Service" as Turn
+
+rectangle "GhostDriver Teleoperation & Research System" {
+  usecase "UC1: Authenticate Role Token\n& Claim 1:1 Vehicle Ownership" as UC1
+  usecase "UC2: Stream Live WebRTC\nCamera Video & Telemetry" as UC2
+  usecase "UC3: Drive Vehicle Manually\n(Forward / Reverse, 20 Hz)" as UC3
+  usecase "UC4: Supervise Autonomous\nRoute Execution (TM set_path)" as UC4
+  usecase "UC5: Trigger Emergency Stop\n& Safety Latch" as UC5
+  usecase "UC6: Configure Video Delay\n& Predictive Display Mode" as UC6
+  usecase "UC7: Inject Hazard Scenario\n& Seed Ambient Traffic" as UC7
+  usecase "UC8: Record Experimental Trial\n(Manifest, JSONL, NPZ)" as UC8
+  usecase "UC9: Negotiate Session-Scoped\nICE / TURN Media Path" as UC9
+  usecase "UC10: Enforce Watchdogs &\n7-Rule Takeover Policy" as UC10
+  usecase "UC11: Run Causal Flow Warping\n& YOLOv8n Advisory Detection" as UC11
+  usecase "UC12: Run Offline Alignment\nAudit & Parameter Sweep" as UC12
+}
+
+Operator -- UC1
+Operator -- UC2
+Operator -- UC3
+Operator -- UC4
+Operator -- UC5
+
+Researcher -- UC1
+Researcher -- UC6
+Researcher -- UC7
+Researcher -- UC8
+Researcher -- UC12
+
+UC2 ..> UC1 : <<include>>
+UC3 ..> UC1 : <<include>>
+UC4 ..> UC1 : <<include>>
+UC2 ..> UC9 : <<include>>
+
+UC5 ..> UC3 : <<extend>>
+UC10 ..> UC4 : <<extend>>
+UC11 ..> UC2 : <<extend>>
+
+UC2 -- Carla
+UC3 -- Carla
+UC4 -- Carla
+UC7 -- Carla
+UC9 -- Turn
+@enduml

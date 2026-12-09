@@ -1,0 +1,55 @@
+@startuml GhostDriver_StateMachine
+!theme plain
+skinparam monochrome true
+skinparam shadowing false
+
+[*] --> STOPPED : vehicle:join / operator connect
+
+state STOPPED {
+  STOPPED : entry / autopilot=False, brake=1.0, latched=True
+  STOPPED : do / allow direction (v<=1 km/h), route, scenario reset
+}
+
+state MANUAL {
+  MANUAL : entry / latched=False, autopilot=False
+  MANUAL : do / 20 Hz W/A/S/D or Gamepad (Forward/Reverse)
+  MANUAL : do / 750 ms control watchdog + brake priority
+}
+
+state AUTONOMOUS {
+  AUTONOMOUS : entry / tm.set_path(300m), set_autopilot(True, 8000)
+  AUTONOMOUS : do / 10 Hz vehicle:supervise (750 ms watchdog)
+  AUTONOMOUS : do / 20 Hz 7-rule TakeoverPolicy evaluation
+}
+
+state TAKEOVER_REQUESTED {
+  TAKEOVER_REQUESTED : entry / autopilot=False, brake=1.0, latched=True
+  TAKEOVER_REQUESTED : entry / generation++, emit takeover notice
+  TAKEOVER_REQUESTED : do / await explicit MANUAL acknowledgement
+}
+
+state EMERGENCY_STOP {
+  EMERGENCY_STOP : entry / autopilot=False, brake=1.0, latched=True
+  EMERGENCY_STOP : entry / safetyEpoch++, generation++, cancel RPCs
+  EMERGENCY_STOP : do / reject unacked telemetry unlatch
+}
+
+STOPPED --> MANUAL : research:command(MANUAL)\n[fresh video & owned]
+STOPPED --> AUTONOMOUS : research:command(AUTONOMOUS)\n[10 safety preconditions met]
+MANUAL --> STOPPED : stop / 750ms timeout / disconnect
+AUTONOMOUS --> STOPPED : route complete / 750ms sup. timeout
+AUTONOMOUS --> MANUAL : operator Take Manual\n/ log operator takeover
+AUTONOMOUS --> TAKEOVER_REQUESTED : TakeoverPolicy fired\n[any of 7 rules]
+TAKEOVER_REQUESTED --> MANUAL : ack research:command(MANUAL)\n/ log takeover:acknowledged
+MANUAL --> EMERGENCY_STOP : Space / E-Stop
+AUTONOMOUS --> EMERGENCY_STOP : Space / E-Stop
+TAKEOVER_REQUESTED --> EMERGENCY_STOP : Space / E-Stop
+STOPPED --> EMERGENCY_STOP : Space / E-Stop
+EMERGENCY_STOP --> STOPPED : reset / explicit ack
+EMERGENCY_STOP --> MANUAL : ack research:command(MANUAL)\n[preconditions met]
+
+note bottom of TAKEOVER_REQUESTED
+  Invariant: Direct TAKEOVER_REQUESTED -> AUTONOMOUS is forbidden.
+  Invariant: Telemetry packets can NEVER clear a backend stop latch.
+end note
+@enduml

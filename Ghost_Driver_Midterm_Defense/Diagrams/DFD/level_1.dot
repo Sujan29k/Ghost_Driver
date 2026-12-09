@@ -1,0 +1,56 @@
+digraph DFD_Level_1_System {
+  rankdir=LR;
+  graph [fontname="Arial", fontsize=12, bgcolor="white"];
+  node  [fontname="Arial", fontsize=10, color="black", fontcolor="black"];
+  edge  [fontname="Arial", fontsize=9,  color="black", fontcolor="black"];
+
+  Op    [shape=box, style=filled, fillcolor="#F5F5F5", label="Remote Operator"];
+  Res   [shape=box, style=filled, fillcolor="#F5F5F5", label="Research Evaluator"];
+  Turn  [shape=box, style=filled, fillcolor="#F5F5F5", label="External STUN / TURN\nRelay Service"];
+  Carla [shape=box, style=filled, fillcolor="#F5F5F5", label="CARLA Simulator\n(v0.9.15 / v0.9.16)"];
+
+  P1 [shape=circle, label="1.0\nAuthenticate &\nManage 1:1 Session"];
+  P2 [shape=circle, label="2.0\nProcess Controls &\nEnforce Watchdogs"];
+  P3 [shape=circle, label="3.0\nExecute Autonomy,\nTakeover & Scenarios"];
+  P4 [shape=circle, label="4.0\nAcquire Frames,\nPredict & Detect"];
+  P5 [shape=circle, label="5.0\nStream Video &\nTelemetry"];
+  P6 [shape=circle, label="6.0\nRecord & Evaluate\nExperimental Trials"];
+
+  D1 [shape=record, label="D1 | Vehicle Registry & Safety State"];
+  D2 [shape=record, label="D2 | FrameHistory Ring Buffer (<=90f)"];
+  D3 [shape=record, label="D3 | Bundled AI Weights (best.pt, raft)"];
+  D4 [shape=record, label="D4 | Trial Archive (JSON, JSONL, NPZ)"];
+
+  Op -> P1 [label="Auth Token & Ownership Request;\nMode & Stream Commands"];
+  Op -> P2 [label="Driving Controls (20 Hz) & E-Stop"];
+  P5 -> Op [label="WebRTC Live / Predicted Video Stream;\nSanitized Telemetry, Alerts & Takeover Notices"];
+
+  Res -> P3 [label="Experiment Config (Delay, Scenario, Policy, Recording)"];
+  Res -> P6 [label="Offline Evaluation & Sweep CLI Requests"];
+  P6 -> Res [label="Trial Archives;\nVisual (MAE/PSNR/SSIM) & Task Evaluation Reports"];
+
+  P5 -> Turn [label="ICE Allocations & DTLS-SRTP Media Stream"];
+  Turn -> P5 [label="ICE Candidates & Relayed Media Packets"];
+
+  P2 -> Carla [label="VehicleControl Actuation (20 Hz / Brake Latch)"];
+  P3 -> Carla [label="TM Route, Weather, Hazard & Traffic Commands"];
+  Carla -> P3 [label="Vehicle Kinematics & Safety Sensor Events"];
+  Carla -> P4 [label="Raw RGB Frames (30 Hz) & Sim Timestamps"];
+
+  P1 -> D1; D1 -> P1;
+  P2 -> D1; D1 -> P2;
+  P3 -> D1; D1 -> P3;
+  P1 -> P2 [label="Validated Session & Safety Epoch"];
+  P1 -> P3 [label="Authorized Research Commands"];
+  P1 -> P5 [label="Session-Scoped WebRTC Signaling"];
+  P3 -> P2 [label="Autonomy / Takeover Brake Latch"];
+  P3 -> P4 [label="Active Video Delay & Prediction Config"];
+  P3 -> P5 [label="Sanitized Vehicle & Research State"];
+  P3 -> P6 [label="Sender-Monotonic Trial Events"];
+  P4 -> D2; D2 -> P4;
+  D3 -> P4 [label="YOLO & RAFT Weights"];
+  P4 -> P5 [label="Fresh Composed BGR Video & Perception"];
+  P4 -> P6 [label="Unannotated Raw Frame Triplets"];
+  P5 -> P6 [label="WebRTC 1 Hz Observation Metrics"];
+  P6 -> D4; D4 -> P6;
+}

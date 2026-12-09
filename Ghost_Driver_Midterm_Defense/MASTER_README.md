@@ -28,17 +28,23 @@ Ghost_Driver_Midterm_Defense/
 │   └── README.md                                       # Submission & placeholder-replacement guide
 │
 ├── Diagrams/
-│   ├── Source/                                         # Editable SVG, Mermaid (.mmd), Python & PS1 render scripts
-│   ├── Rendered/                                       # High-DPI 2x PNG & SVG rendered diagrams (Figs. 1–9, 14, 21)
-│   └── README.md                                       # Diagram catalog & regeneration instructions
+│   ├── UML/                                            # 7 OMG UML 2.5 PlantUML (.puml) sources (Figs. 1, 5, 6, 8–10, 14)
+│   ├── DFD/                                            # 3 strictly balanced Yourdon-DeMarco DOT (.dot) sources (Figs. 2, 4, 11)
+│   ├── Architecture/                                   # Formal monochrome layered engineering architecture (.dot, Fig. 3)
+│   ├── Technical_Workflows/                            # Concurrency/watchdogs, RAFT/AMP, hazard CAD, Gantt (Figs. 7, 12, 13, 26)
+│   ├── Scripts/                                        # Deterministic Python SVG generators + Edge 2x PNG rasterizer
+│   ├── Rendered/
+│   │   ├── SVG/                                        # 15 vector monochrome academic SVGs
+│   │   └── PNG/                                        # 15 high-DPI 2x PNG renders embedded in report (incl. 4 Landscape A4)
+│   └── README.md                                       # Academic diagram catalog, DFD balancing proof & regeneration guide
 │
 ├── Report_Assets/
 │   ├── Screenshots/                                    # Reserved for pending live CARLA/dashboard captures (README)
-│   ├── Model_Visualizations/                           # YOLO 50-epoch curves (Fig. 11) & AMP circuit breaker (Fig. 7)
-│   ├── Experimental_Results/                           # Legacy optical-flow collage (Fig. 12), example JSON/CSV, sudip-work notes
-│   ├── Graphs/                                         # Damping ablation (Fig. 13), eval_5000 (Fig. 14), progress chart (Fig. 15)
-│   ├── Dataset_Examples/                               # Authentic CARLA Town10HD samples & 6-weather montage (Fig. 10)
-│   └── Placeholders/                                   # Visual placeholder cards P1–P5 (Figs. 16–20) & capture checklist
+│   ├── Model_Visualizations/                           # YOLO 50-epoch curves (Fig. 16)
+│   ├── Experimental_Results/                           # Legacy optical-flow collage (Fig. 17), example JSON/CSV, sudip-work notes
+│   ├── Graphs/                                         # Damping ablation (Fig. 18), eval_5000 (Fig. 19), progress chart (Fig. 20)
+│   ├── Dataset_Examples/                               # Authentic CARLA Town10HD samples & 6-weather montage (Fig. 15)
+│   └── Placeholders/                                   # Monochrome academic placeholder frames P1–P5 (Figs. 21–25) & checklist
 │
 ├── References/
 │   ├── References.bib                                  # 18 verified BibTeX references
@@ -54,3 +60,4 @@ Ghost_Driver_Midterm_Defense/
     ├── Likely_Defense_Questions.md                     # 17 fundamental, intermediate & challenging Q&As
     └── Technical_Explanations.md                       # Whiteboard walkthroughs & exact codebase constants cheat sheet
 ```
+   

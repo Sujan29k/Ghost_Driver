@@ -1,0 +1,19 @@
+@startgantt
+!theme plain
+skinparam monochrome true
+Project starts 2026-07-01
+printscale monthly
+[WP1: Initial Repo, CARLA Dataset (821f) & Prototype] starts 2026-07-13 and ends 2026-10-25
+[WP2: Hardened Node Hub, Auth, Watchdogs & WebRTC] starts 2026-10-15 and ends 2026-10-30
+[WP3: YOLO/RAFT Integration, Research v1 & Scenarios] starts 2026-10-24 and ends 2026-11-22
+[WP4: Cockpit Overhaul, Gamepad & CUDA AMP] starts 2026-11-20 and ends 2026-12-06
+[Midterm Defense Milestone] happens 2026-12-07
+[WP5: Remediate 6 Audited Defects (P0)] starts 2026-12-08 and ends 2026-12-22
+[WP6: Live Two-Computer CARLA GPU Acceptance (P1)] starts 2026-12-20 and ends 2027-01-25
+[WP7: Live CUDA FP16 vs FP32 & Delay Sweeps (P1)] starts 2027-01-15 and ends 2027-02-20
+[WP8: Counterbalanced Human Driving Trials (P1)] starts 2027-02-01 and ends 2027-03-20
+[WP9: Session-Split Hazard Dataset & Training (P2)] starts 2027-01-25 and ends 2027-03-25
+[WP10: Custom UE 4.26 Disaster Assets (P3 Optional)] starts 2027-02-25 and ends 2027-04-05
+[WP11: Depth Anything V2 & Coturn/Tunnel (P3 Optional)] starts 2027-03-01 and ends 2027-04-05
+[WP12: Statistical Analysis, Final Thesis & Defense] starts 2027-03-20 and ends 2027-04-28
+@endgantt

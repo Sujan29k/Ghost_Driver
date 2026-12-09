@@ -1,0 +1,35 @@
+digraph DFD_Level_2_Process_4 {
+  rankdir=LR;
+  graph [fontname="Arial", fontsize=12, bgcolor="white"];
+  node  [fontname="Arial", fontsize=10, color="black", fontcolor="black"];
+  edge  [fontname="Arial", fontsize=9,  color="black", fontcolor="black"];
+
+  Carla [shape=box, style=filled, fillcolor="#F5F5F5", label="CARLA Simulator\n(External Entity)"];
+  P3    [shape=box, style=dashed, label="Process 3.0\n(Config Source)"];
+  P5    [shape=box, style=dashed, label="Process 5.0\n(WebRTC Sink)"];
+  P6    [shape=box, style=dashed, label="Process 6.0\n(Trial Recorder)"];
+
+  D2    [shape=record, label="D2 | FrameHistory Ring Buffer (<=90f / 128 MiB)"];
+  D3    [shape=record, label="D3 | Bundled AI Weights (best.pt, raft-small.pth)"];
+
+  P41 [shape=circle, label="4.1\nBuffer & Validate\nRaw Observations"];
+  P42 [shape=circle, label="4.2\nSelect Causal\nTriplet (I_p,I_d,I_r)"];
+  P43 [shape=circle, label="4.3\nEstimate Backward\nOptical Flow (AMP)"];
+  P44 [shape=circle, label="4.4\nExtrapolate Frame\n(warp_flow)"];
+  P45 [shape=circle, label="4.5\nDetect Road Users,\nScore & Compose"];
+
+  Carla -> P41 [label="Raw RGB Frames (30 Hz) & Sim Timestamps"];
+  P41 -> D2    [label="Validated Observation (epoch reset on >1s gap)"];
+  D2 -> P42    [label="Ordered Frame History"];
+  P3 -> P42    [label="Active Delay D in {0..800} ms"];
+  P3 -> P45    [label="Active View & Method Config"];
+  P42 -> P43   [label="Causal Pair (I_p, I_d), Delta_t"];
+  P42 -> P44   [label="Delayed Frame I_d, Delta_t, H_ms"];
+  P42 -> P45   [label="I_d, Reference I_r, epoch (I_r never sent to 4.3)"];
+  D3 -> P43    [label="raft-small.pth (3.80 MiB)"];
+  D3 -> P45    [label="best.pt (6.23 MiB, COCO-6)"];
+  P43 -> P44   [label="Finite FP32 Backward Flow F_bwd"];
+  P44 -> P45   [label="Unannotated Extrapolated Frame I_hat & rho_cap"];
+  P45 -> P5    [label="Fresh Composed BGR Video Frames & Perception Metadata"];
+  P45 -> P6    [label="Unannotated Raw Frame Triplets (I_p, I_d, I_r, I_hat)"];
+}

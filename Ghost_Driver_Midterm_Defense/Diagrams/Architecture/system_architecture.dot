@@ -1,0 +1,41 @@
+digraph GhostDriver_System_Architecture {
+  rankdir=TB;
+  compound=true;
+  graph [fontname="Arial", fontsize=11, bgcolor="white"];
+  node  [fontname="Arial", shape=box, color="black", fontcolor="black"];
+  edge  [fontname="Arial", fontsize=9, color="black"];
+
+  subgraph cluster_inputs {
+    label="External Inputs";
+    OpIn [label="Operator Controls (W/A/S/D, Space, Web Gamepad)\nAuth Token & Research Configuration"];
+  }
+  subgraph cluster_nodeA {
+    label="Node A: Operator Workstation (No GPU Required)";
+    UI   [label="Presentation & Cockpit Layer\n(React 19, Zustand 5, VideoFeed, ResearchPanel, TelemetryPanel)"];
+    Hub  [label="Safety Hub & Signaling Layer\n(Express 4, Socket.IO 4, timingSafeEqual, 1:1 Ownership, Watchdogs)"];
+    Tun  [label="Ingress Transport Layer\n(cloudflared HTTPS/WSS Quick Tunnel)"];
+  }
+  subgraph cluster_net {
+    label="Wide-Area Network / NAT Boundary";
+    Signaling [label="Control & Signaling Plane (TLS 1.3 WSS)"];
+    Media     [label="Real-Time Media Plane (DTLS-SRTP WebRTC: Direct ICE / TURN)"];
+  }
+  subgraph cluster_nodeB {
+    label="Node B: Remote GPU Simulation & Edge AI Host";
+    Bridge [label="Bridge & Authority Layer\n(bridge.py, ControlState, ResearchController, RoutePlanner, TakeoverPolicy)"];
+    Models [label="Edge AI & Causal Prediction Layer\n(FrameHistory, RAFT-Small K=6 + CUDA AMP, Farneback, warp_flow, YOLOv8n)"];
+    Carla  [label="Simulation & Sensor Layer\n(CARLA v0.9.15/16 Async, RGB 640x360, Collision/Obstacle/Lane, Traffic Manager)"];
+    Rec    [label="Persistence & Evaluation Layer\n(TrialRecorder -> manifest.json, events.jsonl, .npz; evaluate_trials.py)"];
+  }
+  OpIn -> UI;
+  UI -> Hub [label="Localhost WS :4000"];
+  Hub -> Tun;
+  Tun -> Signaling -> Bridge;
+  Bridge -> Media -> UI;
+  Bridge -> Models;
+  Models -> Bridge;
+  Bridge -> Carla [label="Localhost TCP :2000/:8000"];
+  Carla -> Bridge;
+  Bridge -> Rec;
+  Models -> Rec;
+}

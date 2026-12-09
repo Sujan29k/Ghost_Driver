@@ -1,0 +1,12 @@
+digraph Concurrency_Watchdogs {
+  graph [fontname="Arial", bgcolor="white"];
+  node  [fontname="Arial", shape=box, color="black"];
+  Shared [label="Shared Thread-Safe Primitives\nimage_lock, FrameHistory(Lock), ControlState(RLock), actuation_lock(RLock), operations Q(max=8)"];
+  T1 [label="1. Main Asyncio Event Loop (bridge.py)"];
+  T2 [label="2. CARLA Sensor Callback Thread(s)"];
+  T3 [label="3. carla-controls Thread (Fixed 20 Hz)"];
+  T4 [label="4. yolo-inference Thread (Edge AI Worker)"];
+  T5 [label="5. research-operations Thread (RPC Worker)"];
+  T6 [label="6. trial-writer Thread (recording.py)"];
+  T1 -> Shared; T2 -> Shared; T3 -> Shared; T4 -> Shared; T5 -> Shared; T6 -> Shared;
+}

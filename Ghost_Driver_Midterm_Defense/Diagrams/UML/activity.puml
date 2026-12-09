@@ -1,0 +1,66 @@
+@startuml GhostDriver_Activity
+!theme plain
+skinparam monochrome true
+skinparam shadowing false
+
+|Remote Operator (Browser)|
+start
+:Enter DASHBOARD_TOKEN & Connect;
+|Node Safety Hub|
+:Verify Role Token (timingSafeEqual);
+if (Token Valid & Sender Ready?) then ([no])
+  :Reject Connection;
+  stop
+else ([yes])
+  :Assign Exclusive 1:1 Ownership;
+  :Latch Initial Stop (brake=1.0);
+endif
+|Remote Operator (Browser)|
+:Request WebRTC Video Stream;
+|CARLA Bridge & ResearchCtrl|
+:Negotiate Session-Scoped SDP/ICE;
+fork
+  |Remote Operator (Browser)|
+  :Poll 20 Hz Keyboard / Gamepad;
+  if (Window Focused & No E-Stop?) then ([no])
+    :Clear Keys & Emit brake=1.0;
+  else ([yes])
+    :Emit control:direct (20 Hz);
+  endif
+  |Node Safety Hub|
+  :Validate Bounds & Monotonic Seq;
+  :Emit control:apply & 10 Hz supervise;
+fork again
+  |CARLA Bridge & ResearchCtrl|
+  :Execute control_loop (20 Hz);
+  if (Watchdog Timeout > 750ms or Stale > 2s?) then ([yes])
+    :Disable Autopilot & Latch brake=1.0;
+  else ([no])
+    if (Mode == AUTONOMOUS?) then ([yes])
+      :Evaluate 7-Rule TakeoverPolicy;
+      if (Takeover Triggered?) then ([yes])
+        :Transition TAKEOVER_REQUESTED\n& Latch brake=1.0;
+      else ([no])
+        :Maintain TM set_path Following;
+      endif
+    else ([no: MANUAL])
+      :Apply Safe VehicleControl (Forward/Rev);
+    endif
+  endif
+fork again
+  |AI Inference Worker|
+  :Append Observation to FrameHistory;
+  :Select Causal Pair (I_p, I_d) <= t_r - D/1000;
+  :Run RAFT-Small (AMP) / Farneback + warp_flow;
+  if (Non-Finite Flow / FP16 Error?) then ([yes])
+    :Retry FP32 (3-Strike Circuit Breaker);
+  else ([no])
+  endif
+  :Run YOLOv8n (Compare) & Verify is_current();
+  :Publish BGR Frame to CameraTrack & Recorder;
+end fork
+|CARLA Bridge & ResearchCtrl|
+:Session Disconnect / Stop Requested;
+:Shielded Cleanup of Owned CARLA Actors & Flush Trial;
+stop
+@enduml

@@ -1,0 +1,182 @@
+@startuml GhostDriver_Class_Diagram
+!theme plain
+skinparam monochrome true
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+class "aiortc::VideoStreamTrack" as VideoStreamTrack <<external>> {
+  + recv() : VideoFrame
+  + stop() : void
+}
+
+class CameraTrack {
+  - last_frame : int
+  - started_at : float
+  + recv() : VideoFrame
+}
+
+class ControlState {
+  + timeout : float = 0.75
+  + latched : bool
+  + command_id : int
+  + mode : str
+  + reverse : bool
+  + generation : int
+  - lock : RLock
+  + accept(data : dict) : bool
+  + stop(reason : str, mode : str) : void
+  + current() : tuple[float, float, float]
+  + supervise() : void
+  + begin_operation(cmd_id, exp_gen) : int
+  + transition(mode : str, gen : int) : void
+  + snapshot() : dict
+}
+
+class ResearchController {
+  + tm_port : int = 8000
+  + autopilot : bool
+  + sensors : list
+  + collision : bool
+  + takeover : dict
+  - actuation_lock : RLock
+  - state_lock : RLock
+  + attach_sensors() : void
+  + speed() : float
+  + command(request : dict) : dict
+  + tick() : dict
+  + snapshot() : dict
+  + close() : void
+}
+
+class RoutePlanner {
+  + points : list
+  + index : int
+  + length : float
+  + name : str
+  + select(name : str, length : float) : dict
+  + observe(location) : dict
+  + snapshot() : dict
+}
+
+class ScenarioManager {
+  + actors : list
+  + original_weather : WeatherParameters
+  + hazard : dict
+  + state : dict
+  + reset() : void
+  + start(name, severity, seed, blockage, route) : dict
+  + hazard_distance(location) : float
+  - _friction(waypoint, mu : float) : void
+  - _obstruction(waypoint, blockage, seed) : void
+}
+
+class TakeoverPolicy {
+  + settings : dict
+  + since : dict
+  + last_progress : float
+  + configure(settings : dict) : void
+  + reset() : void
+  + evaluate(...) : dict
+  - _held(key, cond, seconds, now) : bool
+}
+
+class TrialRecorder {
+  + root : Path
+  + active : bool
+  + trial_id : str
+  + dropped : int
+  + save_frames : bool
+  + start(metadata, label, save_frames) : dict
+  + record(kind : str, data : dict) : void
+  + frame(metrics : dict, samples : dict) : void
+  + stop(final_metadata : dict) : dict
+  - _write() : void
+}
+
+class TrafficScene {
+  + random : Random
+  + counts : dict
+  + manager : TrafficManager
+  + spawn(client, ego, vehicles, bicycles, peds, port) : dict
+  + close() : void
+}
+
+class ComparisonPipeline {
+  + raft_iterations : int = 6
+  + precision : str
+  + invalid_predictions : int
+  + revision : int
+  + settings : dict
+  + configure(delay_ms, method, view, ref) : dict
+  + is_current(details : dict) : bool
+  + process(annotate, evaluate) : tuple
+  + runtime_metadata() : dict
+}
+
+class FrameHistory {
+  + frames : deque
+  + max_frames : int = 90
+  + max_bytes : int = 128MiB
+  + bytes : int
+  + epoch : int
+  - lock : Lock
+  + clear() : void
+  + append(obs : Observation) : void
+  + select(delay_ms : int, with_epoch : bool) : tuple
+}
+
+class Observation <<dataclass>> {
+  + timestamp : float
+  + frame_id : int
+  + value : ndarray
+  + captured_at : float
+  + size : int
+}
+
+class PredictionView {
+  + iterations : int
+  + precision : str
+  + invalid_predictions : int
+  + farneback(prev, curr) : ndarray
+  + predict_pair(prev, curr, dt, horizon_ms) : tuple
+  + process(curr, timestamp, frame_id) : tuple
+  + runtime_metadata() : dict
+}
+
+class RaftFlow {
+  + device : str
+  + iterations : int = 6
+  + amp_enabled : bool
+  + max_fp16_failures : int = 3
+  + fallback_count : int
+  + fp16_disabled_due_to_instability : bool
+  + __call__(prev, curr, frame_id) : ndarray
+  - _infer_once(..., use_amp : bool) : ndarray
+  - _validate_flow_tensor(tensor, hw) : ndarray
+}
+
+class Perception {
+  + device : str
+  + half : bool
+  + precision : str
+  + fallback_count : int
+  + invalid_detections : int
+  + process(pixels, timestamp, frame_id) : tuple
+  - _predict(pixels, frame_id) : list
+  - _extract_valid_boxes(res, w, h) : list
+}
+
+VideoStreamTrack <|-- CameraTrack
+CameraTrack ..> ComparisonPipeline : <<use>>
+ResearchController "1" *-- "1" RoutePlanner
+ResearchController "1" *-- "1" ScenarioManager
+ResearchController "1" *-- "1" TakeoverPolicy
+ResearchController "1" *-- "1" TrialRecorder
+ResearchController "1" o-- "1" ControlState
+ResearchController "1" o-- "0..1" ComparisonPipeline
+ComparisonPipeline "1" *-- "1" FrameHistory
+ComparisonPipeline "1" o-- "0..2" PredictionView
+FrameHistory "1" *-- "0..90" Observation
+PredictionView "1" *-- "0..1" RaftFlow
+Perception "1" o-- "0..1" PredictionView
+@enduml

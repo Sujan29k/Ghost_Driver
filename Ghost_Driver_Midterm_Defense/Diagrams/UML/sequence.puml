@@ -1,0 +1,77 @@
+@startuml GhostDriver_Sequence
+!theme plain
+skinparam monochrome true
+skinparam shadowing false
+
+actor "Remote Operator" as Op
+participant ":ReactDashboard" as Dash
+participant ":VehicleHub" as Hub
+participant ":CarlaBridge" as Bridge
+participant ":CarlaSimulator" as Carla
+
+== Role Authentication & Vehicle Registration ==
+Bridge -> Hub : connect(role="sender", SENDER_TOKEN)
+activate Hub
+Hub --> Bridge : rtc:config({iceServers})
+Bridge -> Carla : validate_version(0.9.15/16) & spawn_ego()
+activate Carla
+Carla --> Bridge : ego_actor, camera, safety_sensors
+deactivate Carla
+Bridge -> Hub : vehicle:join(name, mode="carla", researchVersion=1)
+Hub --> Bridge : ack(registered)
+Op -> Dash : enter DASHBOARD_TOKEN & connect
+activate Dash
+Dash -> Hub : vehicle:connect(vehicleId)
+Hub --> Dash : ack(owner, latched=true)
+
+opt Live Video Stream Requested
+  Op -> Dash : click Start Stream (relayOnly?)
+  Dash -> Hub : stream:request(vehicleId, relayOnly)
+  Hub -> Bridge : stream:start(sessionId, operatorId, relayOnly)
+  activate Bridge
+  Bridge -> Hub : webrtc:offer(sessionId, sdp)
+  Hub -> Dash : webrtc:offer(sessionId, sdp)
+  Dash -> Hub : webrtc:answer(sessionId, sdp) + ICE
+  Hub -> Bridge : webrtc:answer(sessionId, sdp) + ICE
+  Bridge ->> Dash : DTLS-SRTP Video (bgr24 @ 90 kHz PTS)
+  Dash ->> Hub : stream:ready (1 Hz decoded-frame heartbeat + stats)
+end
+
+loop Supervised Autonomy Active (10 Hz supervision / 20 Hz policy)
+  Op -> Dash : select AUTONOMOUS mode
+  Dash -> Hub : research:command(mode="AUTONOMOUS")
+  Hub -> Bridge : research:apply(commandId, expectedGeneration)
+  Bridge -> Carla : tm.set_path(300m) & set_autopilot(True, 8000)
+  Bridge --> Hub : ack(success, state, generation)
+  Hub --> Dash : research:state(AUTONOMOUS)
+  Hub ->> Bridge : vehicle:supervise (10 Hz, 750 ms watchdog)
+  Carla ->> Bridge : camera RGB (30 Hz) & safety sensors
+  Bridge ->> Hub : telemetry:update (5 Hz sanitized state)
+  Hub ->> Dash : telemetry:update (5 Hz)
+end
+
+alt TakeoverPolicy Triggered (Collision / Sensor / Weather / Hazard / Deviation / Stall)
+  Bridge -> Carla : set_autopilot(False) & apply_control(brake=1.0)
+  Bridge ->> Hub : telemetry:update(TAKEOVER_REQUESTED, triggerNs)
+  Hub ->> Dash : telemetry:update(TAKEOVER_REQUESTED)
+  Dash ->> Bridge : research:notice(takeover:notification-receipt)
+  Op -> Dash : click Take Manual & drive (W/A/S/D or Gamepad)
+  Dash -> Hub : research:command(mode="MANUAL")
+  Hub -> Bridge : research:apply(MANUAL)
+  Bridge --> Hub : ack(MANUAL)
+  Dash ->> Hub : control:direct (20 Hz volatile)
+  Hub ->> Bridge : control:apply(commandId, t, b, s)
+  Bridge -> Carla : apply_control(VehicleControl)
+else Operator Emergency Stop (Space / E-Stop Button)
+  Op -> Dash : press Space / Emergency Stop
+  Dash -> Hub : control:emergency()
+  note right of Hub : safetyEpoch++\ncancels pending RPCs
+  Hub -> Bridge : control:apply(emergency=true, brake=1.0)
+  note right of Bridge : generation++\nlatches full brake
+  Bridge -> Carla : set_autopilot(False) & apply_control(brake=1.0)
+  Hub --> Dash : ack(EMERGENCY_STOP, latched=true)
+end
+deactivate Bridge
+deactivate Hub
+deactivate Dash
+@enduml
