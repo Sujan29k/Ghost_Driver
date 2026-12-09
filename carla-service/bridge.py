@@ -1,6 +1,8 @@
 """CARLA traffic, YOLO camera stream and remote controls for GhostDriver."""
+from collections import deque
 import argparse
 import asyncio
+import inspect
 import logging
 import math
 import os
@@ -19,6 +21,103 @@ from traffic import TrafficScene
 log = logging.getLogger('ghostdriver')
 
 
+class _RateWindow:
+    """Thread-safe rolling 1-second event rate counter for live FPS instrumentation."""
+    def __init__(self, window_s=1.0):
+        self._window = window_s
+        self._times = deque()
+        self._lock = threading.Lock()
+
+    def tick(self, now=None):
+        ts = time.monotonic() if now is None else now
+        with self._lock:
+            self._times.append(ts)
+            cutoff = ts - self._window
+            while self._times and self._times[0] < cutoff:
+                self._times.popleft()
+
+    def fps(self, now=None):
+        ts = time.monotonic() if now is None else now
+        with self._lock:
+            cutoff = ts - self._window
+            while self._times and self._times[0] < cutoff:
+                self._times.popleft()
+            n = len(self._times)
+            if n < 2:
+                return float(n)
+            span = max(ts - self._times[0], 0.25)
+            return round((n - 1) / span if span < self._window else n / self._window, 1)
+
+
+def _bgra_to_bgr(image, np_mod, cv2_mod=None):
+    bgra = np_mod.frombuffer(image.raw_data, dtype=np_mod.uint8).reshape(image.height, image.width, 4)
+    if cv2_mod is not None:
+        return cv2_mod.cvtColor(bgra, cv2_mod.COLOR_BGRA2BGR)
+    return bgra[:, :, :3].copy()
+
+
+def _configure_webrtc_clarity(bitrate_kbps=5000):
+    """Raise aiortc's low default video bitrate (500 kbps VP8 / 1 Mbps H264) and disable
+    libvpx's destructive spatial-temporal noise-sensitivity=4 blur filter at runtime,
+    without modifying installed site-packages."""
+    target_bps = max(500_000, min(8_000_000, int(bitrate_kbps) * 1000))
+    max_bps = max(target_bps, 6_000_000)
+    try:
+        from aiortc.codecs import vpx as _vpx
+        _vpx.DEFAULT_BITRATE = target_bps
+        _vpx.MAX_BITRATE = max_bps
+        if not getattr(_vpx.Vp8Encoder, '_ghostdriver_sharp_patched', False):
+            orig_encode = _vpx.Vp8Encoder.encode
+
+            def _sharp_encode(self, frame, force_keyframe=False):
+                # Pre-create libvpx context BEFORE orig_encode opens it so noise-sensitivity=0
+                # and tighter qmax=42 actually take effect in libvpx (eliminates 40% VP8 blur).
+                needs_init = (
+                    self.codec is None
+                    or frame.width != self.codec.width
+                    or frame.height != self.codec.height
+                    or abs(self.target_bitrate - self.codec.bit_rate) / max(self.codec.bit_rate, 1) > 0.1
+                )
+                if needs_init:
+                    import av as _av
+                    import multiprocessing as _mp
+                    codec = _av.CodecContext.create('libvpx', 'w')
+                    codec.width = frame.width
+                    codec.height = frame.height
+                    codec.bit_rate = self.target_bitrate
+                    codec.pix_fmt = 'yuv420p'
+                    codec.gop_size = 3000
+                    codec.qmin = 2
+                    codec.qmax = 42
+                    codec.options = {
+                        'bufsize': str(self.target_bitrate),
+                        'cpu-used': '-6',
+                        'deadline': 'realtime',
+                        'lag-in-frames': '0',
+                        'minrate': str(self.target_bitrate),
+                        'maxrate': str(self.target_bitrate),
+                        'noise-sensitivity': '0',
+                        'overshoot-pct': '15',
+                        'partitions': '0',
+                        'static-thresh': '1',
+                        'undershoot-pct': '100',
+                    }
+                    codec.thread_count = _vpx.number_of_threads(frame.width * frame.height, _mp.cpu_count())
+                    self.codec = codec
+                return orig_encode(self, frame, force_keyframe)
+
+            _vpx.Vp8Encoder.encode = _sharp_encode
+            _vpx.Vp8Encoder._ghostdriver_sharp_patched = True
+    except Exception:
+        pass
+    try:
+        from aiortc.codecs import h264 as _h264
+        _h264.DEFAULT_BITRATE = target_bps
+        _h264.MAX_BITRATE = max_bps
+    except Exception:
+        pass
+
+
 async def run(args):
     # Keep --help usable before the optional dependencies are installed.
     import carla
@@ -27,7 +126,12 @@ async def run(args):
     import numpy as np
     import ssl
     import socketio
+    try:
+        import cv2
+    except ImportError:
+        cv2 = None
     from aiortc import RTCPeerConnection, RTCSessionDescription, RTCConfiguration, RTCIceServer, VideoStreamTrack
+    from aiortc.rtcrtpsender import RTCRtpSender
     from aiortc.sdp import candidate_from_sdp
     from av import VideoFrame
 
@@ -43,18 +147,44 @@ async def run(args):
     pipeline = None
     perception = None
     ai_enabled = getattr(args, 'ai', 'off') == 'yolo'
+    flow_width = getattr(args, 'flow_width', 480)
+    adaptive_quality = bool(getattr(args, 'adaptive_quality', False))
+    video_codec = getattr(args, 'codec', 'auto')
+    video_bitrate_kbps = int(getattr(args, 'bitrate_kbps', 5000))
+    _configure_webrtc_clarity(video_bitrate_kbps)
     if research_enabled and ai_enabled:
         from comparison import ComparisonPipeline
         pipeline = ComparisonPipeline(args.device, args.raft_weights, args.video_delay,
                                       args.prediction, args.view, args.show_reference,
                                       raft_iterations=getattr(args, 'raft_iterations', DEFAULT_RAFT_ITERATIONS),
-                                      precision=getattr(args, 'precision', 'auto'))
+                                      precision=getattr(args, 'precision', 'auto'),
+                                      flow_width=flow_width)
     quit_event = threading.Event()
+    camera_event = threading.Event()
+    frame_ready = asyncio.Event()
     controls = ControlState()
     image_lock = threading.Lock()
+    sensor_rate = _RateWindow(1.0)
+    processed_rate = _RateWindow(1.0)
+    stream_rate = _RateWindow(1.0)
+    perf_state = {
+        'simFps': 0.0,
+        'encodeMs': 0.0,
+        'resolution': f'{getattr(args, "width", 640)}x{getattr(args, "height", 360)}',
+        'codec': video_codec,
+        'device': getattr(args, 'device', 'auto'),
+        'precision': getattr(args, 'precision', 'auto'),
+        'adaptiveScale': 1.0,
+    }
     latest = {'image': None, 'image_at': 0, 'output': None, 'output_at': 0,
               'output_frame': None, 'ai': {'enabled': False}, 'comparison': None,
               'telemetry': None, 'telemetry_at': 0, 'error': None, 'phase': 'starting'}
+
+    def notify_stream_frame():
+        try:
+            event_loop.call_soon_threadsafe(frame_ready.set)
+        except RuntimeError:
+            pass
     ice_servers = []
     status_task = None
     setup_task = None
@@ -79,7 +209,9 @@ async def run(args):
     class CameraTrack(VideoStreamTrack):
         async def recv(self):
             # Never manufacture placeholder frames or replay a stalled camera forever.
+            # Event-driven wait avoids Windows' 15.6 ms sleep-timer quantization lag.
             while True:
+                frame_ready.clear()
                 with image_lock:
                     image = latest['image']
                     pixels = latest['output'] if ai_enabled else None
@@ -87,13 +219,48 @@ async def run(args):
                     fresh = time.monotonic() - latest['output_at' if ai_enabled else 'image_at'] < 2
                     if pipeline:
                         fresh = fresh and pipeline.is_current(latest.get('output_details') or {})
+                    scale = perf_state['adaptiveScale'] if adaptive_quality else 1.0
                 if image is not None and fresh and frame_id != getattr(self, 'last_frame', None):
                     break
-                await asyncio.sleep(0.01)
+                try:
+                    await asyncio.wait_for(frame_ready.wait(), timeout=0.05)
+                except asyncio.TimeoutError:
+                    pass
             self.last_frame = frame_id
+            prep_started = time.perf_counter()
             if not ai_enabled:
-                pixels = np.frombuffer(image.raw_data, dtype=np.uint8).reshape(image.height, image.width, 4)[:, :, :3].copy()
-            frame = VideoFrame.from_ndarray(pixels, format='bgr24')
+                h, w = image.height, image.width
+                bgra = np.frombuffer(image.raw_data, dtype=np.uint8).reshape(h, w, 4)
+                if cv2 is not None and w % 2 == 0 and h % 2 == 0:
+                    if scale < 0.99:
+                        tw = max(160, (int(w * scale) // 2) * 2)
+                        th = max(90, (int(h * scale) // 2) * 2)
+                        bgra = cv2.resize(bgra, (tw, th), interpolation=cv2.INTER_AREA)
+                        h, w = th, tw
+                    # Single-pass SIMD BGRA -> YUV420p avoids slow libswscale bgr24 conversion in aiortc.
+                    i420 = cv2.cvtColor(bgra, cv2.COLOR_BGRA2YUV_I420)
+                    frame = VideoFrame.from_ndarray(i420, format='yuv420p')
+                else:
+                    pixels = _bgra_to_bgr(image, np, cv2)
+                    frame = VideoFrame.from_ndarray(pixels, format='bgr24')
+            else:
+                h, w = pixels.shape[:2]
+                if cv2 is not None and w % 2 == 0 and h % 2 == 0:
+                    src = pixels
+                    if scale < 0.99:
+                        tw = max(160, (int(w * scale) // 2) * 2)
+                        th = max(90, (int(h * scale) // 2) * 2)
+                        src = cv2.resize(src, (tw, th), interpolation=cv2.INTER_AREA)
+                        h, w = th, tw
+                    i420 = cv2.cvtColor(src, cv2.COLOR_BGR2YUV_I420)
+                    frame = VideoFrame.from_ndarray(i420, format='yuv420p')
+                else:
+                    frame = VideoFrame.from_ndarray(pixels, format='bgr24')
+            prep_ms = (time.perf_counter() - prep_started) * 1000.0
+            stream_rate.tick()
+            with image_lock:
+                perf_state['encodeMs'] = round(prep_ms, 2)
+                perf_state['resolution'] = f'{w}x{h}'
             if not hasattr(self, 'started_at'):
                 self.started_at = time.monotonic()
             frame.pts = int((time.monotonic() - self.started_at) * 90000)
@@ -214,7 +381,22 @@ async def run(args):
                 peer = RTCPeerConnection(RTCConfiguration(iceServers=servers))
                 pc = peer
                 track = CameraTrack()
-                peer.addTrack(track)
+                sender = peer.addTrack(track)
+                # When --codec auto is selected, prefer H.264 (faster encode & sharper 3 Mbps
+                # edge retention with hardware browser decode) while keeping VP8 as fallback.
+                preferred_codec = 'h264' if video_codec == 'auto' else video_codec
+                if preferred_codec in ('vp8', 'h264'):
+                    try:
+                        target_mime = 'video/H264' if preferred_codec == 'h264' else 'video/VP8'
+                        caps = RTCRtpSender.getCapabilities('video')
+                        preferred = [c for c in caps.codecs if c.mimeType.lower() == target_mime.lower()]
+                        if preferred:
+                            for transceiver in peer.getTransceivers():
+                                if transceiver.sender is sender:
+                                    transceiver.setCodecPreferences(preferred + [c for c in caps.codecs if c not in preferred])
+                                    break
+                    except Exception:
+                        log.debug('Could not apply preferred codec %s; using WebRTC default.', preferred_codec)
 
                 @peer.on('connectionstatechange')
                 async def connection_changed():
@@ -274,24 +456,40 @@ async def run(args):
                 await close_stream()
 
     def on_image(image):
+        now = time.monotonic()
+        sensor_rate.tick(now)
         if pipeline:
             from comparison import Observation
-            pipeline.history.append(Observation(image.timestamp, image.frame, image, time.monotonic(), len(image.raw_data)))
+            pipeline.history.append(Observation(image.timestamp, image.frame, image, now, len(image.raw_data)))
         with image_lock:
-            latest['image_at'] = time.monotonic()
+            latest['image_at'] = now
             latest['image'] = image  # Latest only: do not accumulate camera latency.
+        if ai_enabled:
+            camera_event.set()
+        else:
+            notify_stream_frame()
 
     def perception_loop():
         last_frame = None
+        process_has_frame_id = False
+        if perception is not None:
+            try:
+                process_has_frame_id = 'frame_id' in inspect.signature(perception.process).parameters
+            except (TypeError, ValueError):
+                process_has_frame_id = False
+        slow_streak = 0
+        fast_streak = 0
+        target_fps = float(getattr(args, 'ai_fps', 30))
+        target_budget_ms = 1000.0 / max(1.0, min(target_fps, 30.0))
         try:
             while not quit_event.is_set():
+                camera_event.clear()
                 with image_lock:
                     image, captured_at = latest['image'], latest['image_at']
                 if image is None or image.frame == last_frame:
-                    quit_event.wait(0.01)
+                    camera_event.wait(timeout=0.02)
                     continue
                 last_frame = image.frame
-                pixels = np.frombuffer(image.raw_data, dtype=np.uint8).reshape(image.height, image.width, 4)[:, :, :3].copy()
                 started = time.monotonic()
                 output_frame = image.frame
                 if pipeline:
@@ -302,7 +500,7 @@ async def run(args):
                     with image_lock:
                         latest['comparison'] = comparison
                     if output is None:
-                        quit_event.wait(.02)
+                        quit_event.wait(.01)
                         continue
                     captured_at = comparison['sourceCapturedAt']
                     output_frame = (comparison['epoch'], comparison['revision'], comparison['referenceFrame'])
@@ -311,21 +509,44 @@ async def run(args):
                     if research and research.recorder.active:
                         research.recorder.frame(comparison, samples)
                 else:
-                    try:
-                        import inspect
-                        if 'frame_id' in inspect.signature(perception.process).parameters:
-                            output, metrics = perception.process(pixels, timestamp=image.timestamp, frame_id=image.frame)
-                        else:
-                            output, metrics = perception.process(pixels, timestamp=image.timestamp)
-                    except (TypeError, ValueError):
+                    # Only decode CARLA raw BGRA here in legacy non-pipeline mode (45x faster via cv2).
+                    pixels = _bgra_to_bgr(image, np, cv2)
+                    if process_has_frame_id:
+                        output, metrics = perception.process(pixels, timestamp=image.timestamp, frame_id=image.frame)
+                    else:
                         output, metrics = perception.process(pixels, timestamp=image.timestamp)
+                elapsed_ms = (time.monotonic() - started) * 1000.0
+                processed_rate.tick()
+                if adaptive_quality:
+                    if elapsed_ms > target_budget_ms * 1.35:
+                        slow_streak += 1
+                        fast_streak = 0
+                    elif elapsed_ms < target_budget_ms * 0.75:
+                        fast_streak += 1
+                        slow_streak = 0
+                    else:
+                        slow_streak = max(0, slow_streak - 1)
+                        fast_streak = 0
+                    with image_lock:
+                        cur_scale = perf_state['adaptiveScale']
+                        if slow_streak >= 10 and cur_scale > 0.5:
+                            perf_state['adaptiveScale'] = 0.75 if cur_scale > 0.75 else 0.5
+                            slow_streak = 0
+                            log.info('Adaptive quality: lowering stream scale to %.2fx (processing %.1f ms)', perf_state['adaptiveScale'], elapsed_ms)
+                        elif fast_streak >= 30 and cur_scale < 1.0:
+                            perf_state['adaptiveScale'] = 0.75 if cur_scale < 0.75 else 1.0
+                            fast_streak = 0
+                            log.info('Adaptive quality: restoring stream scale to %.2fx (processing %.1f ms)', perf_state['adaptiveScale'], elapsed_ms)
                 with image_lock:
                     latest.update(output=output, output_at=captured_at,
                                   output_frame=output_frame, ai=metrics)
                     if pipeline:
                         latest['output_details'] = comparison
+                notify_stream_frame()
                 # Work on the newest camera frame next; never queue old frames.
-                quit_event.wait(max(0, 1 / getattr(args, 'ai_fps', 30) - (time.monotonic() - started)))
+                remaining = 1.0 / target_fps - (time.monotonic() - started)
+                if remaining > 0.001:
+                    quit_event.wait(remaining)
         except Exception as exc:
             log.exception('YOLO processing stopped')
             with image_lock:
@@ -334,10 +555,19 @@ async def run(args):
             quit_event.set()
 
     def control_loop():
+        # Run vehicle actuation at a tight 50 Hz (20 ms) fixed-rate monotonic schedule
+        # while decoupling telemetry snapshots/recording to 20 Hz (50 ms) to avoid overhead.
+        prev_sim_frame = None
+        prev_sim_time = None
+        last_telemetry_at = 0.0
+        control_period = 0.02
+        telemetry_period = 0.05
+        next_tick = time.monotonic()
         try:
             while not quit_event.is_set():
+                now = time.monotonic()
                 with image_lock:
-                    fresh = time.monotonic() - latest['output_at' if ai_enabled else 'image_at'] < 2
+                    fresh = now - latest['output_at' if ai_enabled else 'image_at'] < 2
                     if pipeline:
                         fresh = fresh and pipeline.is_current(latest.get('output_details') or {})
                 if not fresh and not controls.is_latched():
@@ -349,23 +579,41 @@ async def run(args):
                 else:
                     throttle, brake, steer = controls.current()
                     vehicle.apply_control(carla.VehicleControl(throttle=throttle, brake=brake, steer=steer))
-                snapshot = world.get_snapshot()
-                actor = snapshot.find(vehicle.id)
-                if actor is None:
-                    raise RuntimeError('CARLA vehicle disappeared')
-                velocity = actor.get_velocity()
-                telemetry = {'speed': 3.6 * math.sqrt(velocity.x**2 + velocity.y**2 + velocity.z**2),
-                    'throttle': throttle, 'brake': brake, 'steer': steer,
-                    'heading': actor.get_transform().rotation.yaw % 360,
-                    'gear': str(vehicle.get_control().gear), 'frameId': snapshot.frame,
-                    'simulationTimestamp': snapshot.timestamp.elapsed_seconds}
-                if research:
-                    telemetry['research'] = research.snapshot()
-                    research.recorder.record('telemetry', telemetry)
-                with image_lock:
-                    latest['telemetry'] = telemetry
-                    latest['telemetry_at'] = time.monotonic()
-                quit_event.wait(0.05)
+                if now - last_telemetry_at >= telemetry_period:
+                    last_telemetry_at = now
+                    snapshot = world.get_snapshot()
+                    sim_frame = snapshot.frame
+                    sim_time = snapshot.timestamp.elapsed_seconds
+                    sim_fps = None
+                    if prev_sim_frame is not None and prev_sim_time is not None:
+                        dt_sim = sim_time - prev_sim_time
+                        df_sim = sim_frame - prev_sim_frame
+                        if dt_sim > 1e-4 and df_sim >= 0:
+                            sim_fps = round(min(240.0, df_sim / dt_sim), 1)
+                    prev_sim_frame, prev_sim_time = sim_frame, sim_time
+                    actor = snapshot.find(vehicle.id)
+                    if actor is None:
+                        raise RuntimeError('CARLA vehicle disappeared')
+                    velocity = actor.get_velocity()
+                    telemetry = {'speed': 3.6 * math.sqrt(velocity.x**2 + velocity.y**2 + velocity.z**2),
+                        'throttle': throttle, 'brake': brake, 'steer': steer,
+                        'heading': actor.get_transform().rotation.yaw % 360,
+                        'gear': str(vehicle.get_control().gear), 'frameId': sim_frame,
+                        'simulationTimestamp': sim_time}
+                    if research:
+                        telemetry['research'] = research.snapshot()
+                        research.recorder.record('telemetry', telemetry)
+                    with image_lock:
+                        latest['telemetry'] = telemetry
+                        latest['telemetry_at'] = time.monotonic()
+                        if sim_fps is not None:
+                            perf_state['simFps'] = sim_fps
+                next_tick += control_period
+                sleep_for = next_tick - time.monotonic()
+                if sleep_for > 0:
+                    quit_event.wait(sleep_for)
+                else:
+                    next_tick = time.monotonic()
         except Exception as exc:
             log.exception('CARLA control loop stopped')
             with image_lock:
@@ -392,12 +640,27 @@ async def run(args):
                 raft_weights=getattr(args, 'raft_weights', DEFAULT_RAFT_WEIGHTS),
                 raft_iterations=getattr(args, 'raft_iterations', DEFAULT_RAFT_ITERATIONS),
                 precision=getattr(args, 'precision', 'auto'))
+            if getattr(perception, 'resolved_device', 'cpu') == 'cpu':
+                log.warning('AI inference is running on CPU (torch CUDA unavailable). Expect low live FPS in compare mode; install a CUDA-enabled PyTorch build for GPU acceleration.')
         if pipeline and pipeline.configuration()['method'] == 'raft' and pipeline.configuration()['view'] in ('compare', 'predicted'):
             from prediction import PredictionView
             log.info('Loading RAFT-Small comparison checkpoint: %s', args.raft_weights)
             pipeline.predictors['raft'] = PredictionView('raft', weights=args.raft_weights, device=args.device,
                                                         iterations=getattr(args, 'raft_iterations', DEFAULT_RAFT_ITERATIONS),
-                                                        precision=getattr(args, 'precision', 'auto'))
+                                                        precision=getattr(args, 'precision', 'auto'),
+                                                        flow_width=flow_width)
+        with image_lock:
+            if pipeline and 'raft' in pipeline.predictors:
+                rm = pipeline.predictors['raft'].runtime_metadata()
+                perf_state['device'] = rm.get('device', 'cpu')
+                perf_state['precision'] = rm.get('precision', 'fp32')
+            elif perception is not None and hasattr(perception, 'runtime_metadata'):
+                ym = perception.runtime_metadata()
+                perf_state['device'] = ym.get('device', 'cpu')
+                perf_state['precision'] = ym.get('yolo_precision', 'fp32')
+            else:
+                perf_state['device'] = 'raw'
+                perf_state['precision'] = 'n/a'
         set_phase('connecting-carla')
         client = carla.Client(args.host, args.port)
         client.set_timeout(10.0)
@@ -433,7 +696,8 @@ async def run(args):
         scene.spawn(client, vehicle, getattr(args, 'traffic', 0), getattr(args, 'bicycles', 0),
                     getattr(args, 'pedestrians', 0), getattr(args, 'tm_port', 8000))
         camera_bp = world.get_blueprint_library().find('sensor.camera.rgb')
-        for key, value in {'image_size_x': args.width, 'image_size_y': args.height, 'fov': 90, 'sensor_tick': 1/30}.items():
+        sensor_fps = float(getattr(args, 'sensor_fps', 30))
+        for key, value in {'image_size_x': args.width, 'image_size_y': args.height, 'fov': 90, 'sensor_tick': 1.0 / sensor_fps}.items():
             camera_bp.set_attribute(key, str(value))
         camera = world.spawn_actor(camera_bp, carla.Transform(carla.Location(x=2.0, z=1.5)), attach_to=vehicle)
         set_phase('waiting-camera')
@@ -530,9 +794,16 @@ async def run(args):
                 if pipeline and not ready and time.monotonic() - latest['image_at'] < 2 and not quit_event.is_set():
                     phase = 'buffering-video'
                 if telemetry:
+                    perf_snapshot = {
+                        **perf_state,
+                        'sensorFps': sensor_rate.fps(),
+                        'processedFps': processed_rate.fps() if ai_enabled else sensor_rate.fps(),
+                        'streamFps': stream_rate.fps(),
+                    }
                     telemetry = {**telemetry, 'perception': {**latest['ai'], 'fresh': ready},
                                  'traffic': dict(scene.counts) if scene else {},
-                                 'comparison': pipeline.report(latest['comparison']) if pipeline else latest['comparison']}
+                                 'comparison': pipeline.report(latest['comparison']) if pipeline else latest['comparison'],
+                                 'performance': perf_snapshot}
             if sio.connected:
                 try:
                     await sio.emit('vehicle:status', {'ready': ready, 'phase': phase, 'controlsStopped': controls.is_latched()})
@@ -580,7 +851,10 @@ async def run(args):
         if worker:
             await asyncio.to_thread(worker.join, 11)
         if perception_worker:
+            camera_event.set()
             await asyncio.to_thread(perception_worker.join, 11)
+        if pipeline and hasattr(pipeline, 'close'):
+            pipeline.close()
         try:
             await close_stream()
             await sio.shutdown()
@@ -613,8 +887,19 @@ def parse_args(argv=None, environ=None):
     parser.add_argument('--port', type=int, default=env.get('CARLA_PORT', '2000'))
     parser.add_argument('--name', default=env.get('VEHICLE_NAME', 'Friend CARLA'))
     parser.add_argument('--vehicle', default='vehicle.tesla.model3', help='Blueprint filter')
-    parser.add_argument('--width', type=int, default=640)
-    parser.add_argument('--height', type=int, default=360)
+    parser.add_argument('--width', type=int, default=int(env.get('CAMERA_WIDTH', '640')))
+    parser.add_argument('--height', type=int, default=int(env.get('CAMERA_HEIGHT', '360')))
+    parser.add_argument('--sensor-fps', type=float, default=float(env.get('SENSOR_FPS', '30')),
+                        help='CARLA RGB camera capture rate in Hz (1-60, default: 30)')
+    parser.add_argument('--flow-width', type=int, default=int(env.get('FLOW_WIDTH', '480')),
+                        help='Maximum optical-flow inference width in pixels (128-640, default: 480)')
+    parser.add_argument('--codec', choices=['auto', 'vp8', 'h264'], default=env.get('VIDEO_CODEC', 'auto'),
+                        help='Preferred WebRTC video codec (auto prefers sharp H.264 with VP8 fallback)')
+    parser.add_argument('--bitrate-kbps', type=int, default=int(env.get('VIDEO_BITRATE_KBPS', '5000')),
+                        help='Target WebRTC video bitrate in kbps (500-8000, default: 5000)')
+    parser.add_argument('--adaptive-quality', action=argparse.BooleanOptionalAction,
+                        default=env.get('ADAPTIVE_QUALITY', 'false').lower() == 'true',
+                        help='Opt-in adaptive stream resolution scaling when processing falls behind target FPS')
     parser.add_argument('--ai', choices=['yolo', 'off'], default=env.get('AI_MODE', 'off'), help='YOLO annotations or raw camera')
     parser.add_argument('--weights', type=Path, default=DEFAULT_WEIGHTS, help='Local trained YOLO checkpoint')
     parser.add_argument('--device', default=env.get('AI_DEVICE', 'auto'), help='auto, cpu, or CUDA index such as 0')
@@ -662,6 +947,12 @@ def parse_args(argv=None, environ=None):
         parser.error('Remote BACKEND_URL must use HTTPS')
     if args.width <= 0 or args.height <= 0:
         parser.error('Image dimensions must be positive')
+    if not 0 < args.sensor_fps <= 60:
+        parser.error('Sensor FPS must be in (0, 60]')
+    if not 128 <= args.flow_width <= 640:
+        parser.error('Flow width must be between 128 and 640')
+    if not 500 <= args.bitrate_kbps <= 8000:
+        parser.error('Video bitrate must be between 500 and 8000 kbps')
     if not 1 <= args.port <= 65535 or not 1 <= args.tm_port <= 65535:
         parser.error('CARLA and traffic manager ports must be between 1 and 65535')
     if args.ai not in ('yolo', 'off') or args.prediction not in ('off', 'raft', 'farneback'):

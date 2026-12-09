@@ -2,6 +2,7 @@
  * EventLogDrawer — collapsible live safety, mode, stream, and network log.
  */
 import React, { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import useVehicleStore from '../../store/vehicleStore';
 
 const LEVEL_BADGE = {
@@ -12,7 +13,14 @@ const LEVEL_BADGE = {
 };
 
 export default function EventLogDrawer() {
-  const { eventLogOpen, events, clearEvents, patch } = useVehicleStore();
+  const { eventLogOpen, events, clearEvents, patch } = useVehicleStore(
+    useShallow((s) => ({
+      eventLogOpen: s.eventLogOpen,
+      events: s.events,
+      clearEvents: s.clearEvents,
+      patch: s.patch,
+    }))
+  );
   const [filter, setFilter] = useState('all');
 
   if (!eventLogOpen) return null;

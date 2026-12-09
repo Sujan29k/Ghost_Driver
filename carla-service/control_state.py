@@ -109,3 +109,50 @@ class ControlState:
         self.current()  # Apply the watchdog even before the next control-loop tick.
         with self.lock:
             return self.latched
+
+
+class ActuatorSmoother:
+    """Rate-limited CARLA actuator anti-jitter filter for 50 Hz manual control.
+
+    Preserves instantaneous emergency/safety stop bypass while preventing abrupt
+    network-jitter torque/steering spikes during normal manual driving.
+    """
+    def __init__(self, throttle_rate=10.0, brake_rate=12.0, steer_rate=8.0):
+        self.throttle_rate = float(throttle_rate)
+        self.brake_rate = float(brake_rate)
+        self.steer_rate = float(steer_rate)
+        self.throttle = 0.0
+        self.brake = 1.0
+        self.steer = 0.0
+        self._last_at = None
+
+    def reset(self, brake=1.0):
+        self.throttle = 0.0
+        self.brake = max(0.0, min(1.0, float(brake)))
+        self.steer = 0.0
+        self._last_at = None
+
+    @staticmethod
+    def _approach(current, target, max_delta):
+        diff = target - current
+        if abs(diff) <= max_delta:
+            return target
+        return current + (max_delta if diff > 0 else -max_delta)
+
+    def apply(self, target_throttle, target_brake, target_steer, latched=False, now=None):
+        if latched:
+            self.reset(brake=1.0)
+            return (0.0, 1.0, 0.0)
+        now = time.monotonic() if now is None else float(now)
+        dt = 0.02 if self._last_at is None else max(0.001, min(0.1, now - self._last_at))
+        self._last_at = now
+        if target_brake > 0.0:
+            self.throttle = 0.0
+            self.brake = self._approach(self.brake, float(target_brake), self.brake_rate * dt)
+        else:
+            self.brake = self._approach(self.brake, 0.0, self.brake_rate * dt)
+            self.throttle = 0.0 if self.brake > 0.02 else self._approach(
+                self.throttle, float(target_throttle), self.throttle_rate * dt
+            )
+        self.steer = max(-1.0, min(1.0, self._approach(self.steer, float(target_steer), self.steer_rate * dt)))
+        return (round(self.throttle, 4), round(self.brake, 4), round(self.steer, 4))

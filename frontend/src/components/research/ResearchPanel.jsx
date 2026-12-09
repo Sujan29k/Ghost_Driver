@@ -1,9 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import useVehicleStore from '../../store/vehicleStore';
 import { researchCommand, socket } from '../../services/socket';
 
 export default function ResearchPanel() {
-  const { researchVersion, research, researchPending, streamActive, speed, gear } = useVehicleStore();
+  const { researchVersion, research, researchPending, streamActive, speed, gear } = useVehicleStore(
+    useShallow((s) => ({
+      researchVersion: s.researchVersion,
+      research: s.research,
+      researchPending: s.researchPending,
+      streamActive: s.streamActive,
+      speed: s.speed,
+      gear: s.gear,
+    }))
+  );
   const [sectionFilter, setSectionFilter] = useState('all');
   const [video, setVideo] = useState({ delayMs: 200, method: 'raft', view: 'compare', reference: false });
   const [scenario, setScenario] = useState({ name: 'normal', severity: 1, seed: 2026, blockage: 'partial', weather: {} });

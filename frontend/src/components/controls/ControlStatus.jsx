@@ -5,6 +5,7 @@
  * changes to underlying control logic).
  */
 import React from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import useVehicleStore from '../../store/vehicleStore';
 
 function SteeringWheelGraphic({ angleDeg, active }) {
@@ -98,7 +99,24 @@ export default function ControlStatus() {
     gamepadConnected,
     gamepadName,
     patch,
-  } = useVehicleStore();
+  } = useVehicleStore(
+    useShallow((s) => ({
+      activeKeys: s.activeKeys,
+      steer: s.steer,
+      throttle: s.throttle,
+      brake: s.brake,
+      streamActive: s.streamActive,
+      emergency: s.emergency,
+      researchVersion: s.researchVersion,
+      research: s.research,
+      researchPending: s.researchPending,
+      gear: s.gear,
+      smoothControls: s.smoothControls,
+      gamepadConnected: s.gamepadConnected,
+      gamepadName: s.gamepadName,
+      patch: s.patch,
+    }))
+  );
 
   const vehicleActive = streamActive && !emergency && (!researchVersion || (research?.mode === 'MANUAL' && !researchPending));
   const isReverse = research?.direction === 'reverse' || String(gear) === '-1';
@@ -264,14 +282,14 @@ export default function ControlStatus() {
 
       {/* Drive-Feel & Hardware Controller Strip */}
       <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-700/60 text-[10px] font-mono">
-        <label className="flex items-center gap-1.5 text-slate-300 cursor-pointer" title="Gradually ramps keyboard throttle and steering; braking stays instant">
+        <label className="flex items-center gap-1.5 text-slate-300 cursor-pointer" title="50 Hz speed-sensitive steering, gradual throttle and progressive braking (Space emergency stop stays instant)">
           <input
             type="checkbox"
             className="accent-sky-400"
             checked={smoothControls}
             onChange={(e) => patch({ smoothControls: e.target.checked })}
           />
-          Smooth ramp
+          Smooth drive
         </label>
         <span
           className={`px-1.5 py-0.5 rounded border truncate max-w-[115px] ${

@@ -1,6 +1,28 @@
 const { randomUUID } = require('node:crypto');
 const { validateCommand, sanitizeResearch, sanitizeComparison } = require('./research-protocol');
 
+function performanceTelemetry(data) {
+  const perf = data?.performance;
+  if (!perf || typeof perf !== 'object') return null;
+  const rate = (n) => Number.isFinite(n) && n >= 0 ? Math.min(Math.round(n * 10) / 10, 240) : null;
+  const ms = (n) => Number.isFinite(n) && n >= 0 ? Math.min(Math.round(n * 100) / 100, 60000) : null;
+  const scale = Number.isFinite(perf.adaptiveScale) && perf.adaptiveScale > 0 && perf.adaptiveScale <= 1
+    ? Math.round(perf.adaptiveScale * 100) / 100 : 1;
+  const text = (v, n = 24) => typeof v === 'string' ? v.slice(0, n) : null;
+  return {
+    simFps: rate(perf.simFps),
+    sensorFps: rate(perf.sensorFps),
+    processedFps: rate(perf.processedFps),
+    streamFps: rate(perf.streamFps),
+    encodeMs: ms(perf.encodeMs),
+    resolution: text(perf.resolution, 20),
+    codec: ['auto', 'vp8', 'h264'].includes(perf.codec) ? perf.codec : null,
+    device: text(perf.device, 20),
+    precision: text(perf.precision, 20),
+    adaptiveScale: scale,
+  };
+}
+
 function perceptionTelemetry(data) {
   const p = data?.perception;
   const count = (n) => Number.isInteger(n) && n >= 0 && n <= 10000 ? n : 0;
@@ -252,7 +274,8 @@ function createVehicleHub(io, { commandTimeout = 750, providerTimeout = 6000, fr
         speed: data.speed, throttle: data.throttle, brake: data.brake, steer: data.steer, heading: data.heading,
         gear: String(data.gear || 'N').slice(0, 8), frameId: Number.isFinite(data.frameId) ? data.frameId : null,
         simulationTimestamp: Number.isFinite(data.simulationTimestamp) ? data.simulationTimestamp : null,
-        ...perceptionTelemetry(data), research: v.research || null, comparison: sanitizeComparison(data.comparison) };
+        ...perceptionTelemetry(data), research: v.research || null, comparison: sanitizeComparison(data.comparison),
+        performance: performanceTelemetry(data) };
       if (v.owner) io.to(v.owner).emit('telemetry:update', v.telemetry);
     });
     socket.on('stream:request', (data, ack) => {

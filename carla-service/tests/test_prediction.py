@@ -66,3 +66,52 @@ class PredictionTest(unittest.TestCase):
         self.assertFalse(metrics['ready'])
         self.assertEqual(metrics['status'], 'invalid')
         self.assertEqual(view.invalid_predictions, 1)
+
+    def test_cpu_rk2_static_noise_gate_and_reliability_metadata(self):
+        import numpy as np
+        from prediction import warp_flow_cpu_rk2
+        img = np.zeros((128, 128, 3), dtype=np.uint8)
+        img[20:100, 30:90] = 200
+        # Sub-pixel hallucinated flow (<0.30 px) must be gated to preserve 100% static sharpness.
+        tiny_noise = np.full((128, 128, 2), 0.20, dtype=np.float32)
+        out, info = warp_flow_cpu_rk2(img, tiny_noise, 0.04, 800)
+        np.testing.assert_array_equal(out, img)
+        self.assertEqual(info['confidence'], 1.0)
+        self.assertEqual(info['oobPercent'], 0.0)
+
+    def test_horizon_motion_scale_damps_long_horizons_and_default_flow_width(self):
+        from prediction import DEFAULT_FLOW_WIDTH, DEFAULT_RAFT_ITERATIONS, horizon_motion_scale
+        self.assertEqual(DEFAULT_FLOW_WIDTH, 480)
+        self.assertEqual(DEFAULT_RAFT_ITERATIONS, 6)
+        s200 = horizon_motion_scale(200)
+        s800 = horizon_motion_scale(800)
+        self.assertGreater(s200, s800)
+        self.assertAlmostEqual(s200, 1.0 / (1.0 + 0.85 * 0.2), places=5)
+        self.assertAlmostEqual(s800, 1.0 / (1.0 + 0.85 * 0.8), places=5)
+
+    def test_pan_stabilization_caps_extreme_yaw_spike_and_temporal_ema_smooths_live_pan(self):
+        import numpy as np
+        from prediction import PredictionView, warp_flow_cpu_rk2
+        img = np.zeros((180, 320, 3), dtype=np.uint8)
+        img[:, 100:220] = 200
+        # Extreme single-frame 10 px horizontal yaw spike over 40 ms at 800 ms (raw linear = 200 px!)
+        yaw_spike = np.zeros((180, 320, 2), dtype=np.float32)
+        yaw_spike[..., 0] = -10.0
+        out, info = warp_flow_cpu_rk2(img, yaw_spike, 0.04, 800)
+        # Soft pan cap keeps OOB bounded well below catastrophic raw linear extrapolation (62.5%).
+        self.assertLess(info['oobPercent'], 12.0)
+        self.assertEqual(out.shape, img.shape)
+
+        # Temporal global-pan velocity EMA smooths live spikes and resets cleanly.
+        view = PredictionView('farneback', horizon_ms=200)
+        self.assertIsNone(view._compute_live_pan_override(yaw_spike, 0.04, None))
+        steady = np.zeros((180, 320, 2), dtype=np.float32)
+        steady[..., 0] = -1.0
+        self.assertIsNone(view._compute_live_pan_override(steady, 0.04, 1.00))
+        smoothed = view._compute_live_pan_override(yaw_spike, 0.04, 1.04)
+        self.assertIsNotNone(smoothed)
+        # Smoothed pan must be damped well below the raw -10 px spike while moving in the same direction.
+        self.assertLess(smoothed[0], -1.0)
+        self.assertGreater(smoothed[0], -6.0)
+        view.reset_temporal_state()
+        self.assertIsNone(view._pan_vel_ema)

@@ -1,11 +1,29 @@
 import React, { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { socket, request } from '../../services/socket';
 import useVehicleStore from '../../store/vehicleStore';
 import useConnection from '../../hooks/useConnection';
 import { senderStatus } from '../../utils/senderStatus';
 
 export default function ConnectionControls() {
-  const state = useVehicleStore();
+  const state = useVehicleStore(
+    useShallow((s) => ({
+      socketConnected: s.socketConnected,
+      allowDemo: s.allowDemo,
+      vehicles: s.vehicles,
+      vehicleConnected: s.vehicleConnected,
+      connectedVehicleId: s.connectedVehicleId,
+      webrtcStatus: s.webrtcStatus,
+      streamActive: s.streamActive,
+      relayOnly: s.relayOnly,
+      turnConfigured: s.turnConfigured,
+      emergency: s.emergency,
+      researchVersion: s.researchVersion,
+      researchReason: s.research?.reason || '',
+      error: s.error,
+      patch: s.patch,
+    }))
+  );
   const { connectVehicle, disconnectVehicle } = useConnection();
   const [token, setToken] = useState('');
   const [pending, setPending] = useState(false);
@@ -188,7 +206,7 @@ export default function ConnectionControls() {
         <div className="rounded-md border border-rose-500/45 bg-rose-950/35 p-2 flex flex-col gap-1.5">
           <p role="status" className="text-ghost-danger text-xs font-mono leading-snug">
             {state.researchVersion
-              ? `Controls stopped — ${state.research?.reason || 'Select a driving mode below'}`
+              ? `Controls stopped — ${state.researchReason || 'Select a driving mode below'}`
               : 'Controls stopped — emergency stop active'}
           </p>
           {!state.researchVersion && (

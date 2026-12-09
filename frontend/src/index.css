@@ -76,6 +76,15 @@ body {
     inset 0 -1px 0 rgba(0, 0, 0, 0.45);
 }
 
+/* Video viewport container: avoids backdrop-filter blur readback over live WebRTC <video> */
+.ghost-panel-video {
+  background: #05070b;
+  border: 1px solid rgba(52, 65, 84, 0.72);
+  border-radius: 12px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+  contain: layout paint;
+}
+
 .ghost-panel-hover {
   transition: border-color 0.2s, box-shadow 0.2s;
 }

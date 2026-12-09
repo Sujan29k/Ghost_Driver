@@ -16,38 +16,48 @@ import ConnectionControls from './components/connection/ConnectionControls';
 import useTelemetry from './hooks/useTelemetry';
 import useKeyboard from './hooks/useKeyboard';
 import useVehicleStore from './store/vehicleStore';
+import { useShallow } from 'zustand/react/shallow';
 import { playAlert } from './utils/audioAlerts';
 
 export default function App() {
   useTelemetry();
   useKeyboard();
 
-  const { leftSidebarOpen, rightSidebarOpen, research } = useVehicleStore();
+  // Targeted shallow selector prevents the entire cockpit tree from re-rendering
+  // on 5 Hz telemetry ticks, keypresses, or WebRTC stats updates.
+  const { leftSidebarOpen, rightSidebarOpen, researchMode, takeoverTriggerNs, takeoverReason, takeoverSource } = useVehicleStore(
+    useShallow((s) => ({
+      leftSidebarOpen: s.leftSidebarOpen,
+      rightSidebarOpen: s.rightSidebarOpen,
+      researchMode: s.research?.mode || null,
+      takeoverTriggerNs: s.research?.takeover?.triggerNs || null,
+      takeoverReason: s.research?.takeover?.reason || null,
+      takeoverSource: s.research?.takeover?.source || null,
+    }))
+  );
   const lastModeRef = useRef(null);
   const lastTriggerRef = useRef(null);
 
   // Centralized takeover & authority-transition alert watcher (handles updates
   // arriving via either research:state or telemetry:update).
   useEffect(() => {
-    const mode = research?.mode || null;
-    const triggerNs = research?.takeover?.triggerNs || null;
-    if (mode && mode !== lastModeRef.current) {
-      if (mode === 'TAKEOVER_REQUESTED' && triggerNs !== lastTriggerRef.current) {
-        lastTriggerRef.current = triggerNs;
+    if (researchMode && researchMode !== lastModeRef.current) {
+      if (researchMode === 'TAKEOVER_REQUESTED' && takeoverTriggerNs !== lastTriggerRef.current) {
+        lastTriggerRef.current = takeoverTriggerNs;
         useVehicleStore.getState().pushEvent(
           'danger',
           'TAKEOVER',
-          `${research.takeover?.reason || 'Takeover requested'} (${research.takeover?.source || 'unknown'})`
+          `${takeoverReason || 'Takeover requested'} (${takeoverSource || 'unknown'})`
         );
         playAlert('takeover');
-      } else if (mode === 'EMERGENCY_STOP' && lastModeRef.current !== null) {
+      } else if (researchMode === 'EMERGENCY_STOP' && lastModeRef.current !== null) {
         playAlert('emergency');
       }
-      lastModeRef.current = mode;
-    } else if (!mode) {
+      lastModeRef.current = researchMode;
+    } else if (!researchMode) {
       lastModeRef.current = null;
     }
-  }, [research?.mode, research?.takeover?.triggerNs]);
+  }, [researchMode, takeoverTriggerNs, takeoverReason, takeoverSource]);
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-ghost-bg">

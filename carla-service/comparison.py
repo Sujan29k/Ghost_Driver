@@ -1,12 +1,14 @@
 """Time-aligned video experiment. Predictor inputs never include the reference."""
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from functools import lru_cache
 import inspect
 import logging
 import math
 import threading
 import time
-from prediction import DEFAULT_RAFT_ITERATIONS
+from prediction import DEFAULT_FLOW_WIDTH, DEFAULT_RAFT_ITERATIONS
 
 log = logging.getLogger('ghostdriver')
 
@@ -61,7 +63,19 @@ class FrameHistory:
                           if self.frames[i].timestamp <= cutoff + 1e-9), None)
             if index is None:
                 return None
-            selected = (self.frames[index - 1] if index > 0 else None, self.frames[index], reference)
+            delayed = self.frames[index]
+            previous = self.frames[index - 1] if index > 0 else None
+            # For >=200 ms horizons at high sensor FPS (~30 Hz / 33 ms spacing), stepping
+            # back 2 frames (~60-90 ms baseline) halves noise amplification vs. 33 ms spacing
+            # while remaining strictly causal (previous < delayed).
+            if previous is not None and delay_ms >= 200 and (delayed.timestamp - previous.timestamp) < 0.055:
+                for k in range(index - 2, max(-1, index - 4), -1):
+                    cand = self.frames[k]
+                    dt = delayed.timestamp - cand.timestamp
+                    if 0.055 <= dt <= 0.16:
+                        previous = cand
+                        break
+            selected = (previous, delayed, reference)
             return (*selected, self.epoch) if with_epoch else selected
 
 
@@ -89,32 +103,57 @@ def image_metrics(candidate, reference):
     return {'mae': mae_val, 'psnr': psnr_val, 'identical': mse == 0, 'ssim': ssim_val}
 
 
-def _call_predict_pair(predictor, earlier, baseline, interval, horizon, frame_id=None):
-    fn = predictor.predict_pair
+@lru_cache(maxsize=16)
+def _fn_accepts_param(fn, name):
     try:
         sig = inspect.signature(fn)
-        if 'frame_id' in sig.parameters or any(
+        return name in sig.parameters or any(
             p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
-        ):
-            return fn(earlier, baseline, interval, horizon, frame_id=frame_id)
+        )
     except (TypeError, ValueError):
-        pass
-    return fn(earlier, baseline, interval, horizon)
+        return False
+
+
+def _call_predict_pair(predictor, earlier, baseline, interval, horizon, frame_id=None,
+                       observation_timestamp=None):
+    fn = predictor.predict_pair
+    kwargs = {}
+    if _fn_accepts_param(fn, 'frame_id'):
+        kwargs['frame_id'] = frame_id
+    if _fn_accepts_param(fn, 'observation_timestamp'):
+        kwargs['observation_timestamp'] = observation_timestamp
+    return fn(earlier, baseline, interval, horizon, **kwargs)
+
+
+def _call_annotate(annotate, baseline, timestamp, frame_id):
+    if _fn_accepts_param(annotate, 'frame_id'):
+        return annotate(baseline, timestamp=timestamp, frame_id=frame_id)
+    return annotate(baseline, timestamp=timestamp)
 
 
 class ComparisonPipeline:
     def __init__(self, device='auto', raft_weights=None, delay_ms=200, method='raft', view='compare',
-                 reference=False, raft_iterations=DEFAULT_RAFT_ITERATIONS, precision='auto'):
+                 reference=False, raft_iterations=DEFAULT_RAFT_ITERATIONS, precision='auto',
+                 flow_width=DEFAULT_FLOW_WIDTH):
         self.history = FrameHistory()
         self.device, self.raft_weights = device, raft_weights
         self.raft_iterations = int(raft_iterations)
         self.precision = precision
+        self.flow_width = max(128, int(flow_width))
         self.predictors = {}
+        self._last_valid_prediction = None  # (revision, epoch, produced_at, img)
         self.invalid_predictions = 0
         self.lock = threading.Lock()
         self.revision = 0
         self.settings = {}
+        self._annotate_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='compare-yolo')
         self.configure(delay_ms, method, view, reference)
+
+    def close(self):
+        executor = getattr(self, '_annotate_executor', None)
+        if executor is not None:
+            executor.shutdown(wait=False)
+            self._annotate_executor = None
 
     def configure(self, delay_ms, method, view, reference=False):
         if type(delay_ms) is not int or delay_ms not in DELAYS:
@@ -125,6 +164,10 @@ class ComparisonPipeline:
             self.settings = {'delayMs': delay_ms, 'method': method, 'view': view, 'reference': reference}
             self.revision += 1
             self.history.clear()
+            self._last_valid_prediction = None
+            for predictor in self.predictors.values():
+                if hasattr(predictor, 'reset_temporal_state'):
+                    predictor.reset_temporal_state()
 
     def configuration(self):
         with self.lock:
@@ -162,7 +205,8 @@ class ComparisonPipeline:
             if isinstance(item.value, np.ndarray):
                 return item.value.copy()
             image = item.value
-            return np.frombuffer(image.raw_data, np.uint8).reshape(image.height, image.width, 4)[:, :, :3].copy()
+            bgra = np.frombuffer(image.raw_data, np.uint8).reshape(image.height, image.width, 4)
+            return cv2.cvtColor(bgra, cv2.COLOR_BGRA2BGR)
 
         show_reference = settings['view'] == 'reference' or (settings['view'] == 'compare' and settings['reference'])
         current = pixels(reference) if evaluate or show_reference else None
@@ -176,26 +220,49 @@ class ComparisonPipeline:
                        previousTimestamp=previous.timestamp if previous else None,
                        intervalMs=interval * 1000 if interval is not None else None,
                        horizonMs=horizon, sourceCapturedAt=reference.captured_at,
-                       status='ready', predictionMs=0.0, predictionStatus='off')
+                       status='ready', predictionMs=0.0, predictionStatus='off',
+                       confidence=None, oobPercent=None, disocclusionPercent=None,
+                       modelName=None, predictionAgeMs=0.0)
         predicted = None
+        pred_info = {}
         need_prediction = settings['view'] in ('compare', 'predicted') and settings['method'] != 'off'
+        # Launch independent delayed-frame detection concurrently with optical-flow
+        # prediction when both run in compare mode (zero algorithmic dependency).
+        annotate_future = None
+        run_concurrent = (
+            annotate is not None
+            and need_prediction
+            and horizon > 1e-6
+            and previous is not None
+            and 0 < interval <= 1
+            and self._annotate_executor is not None
+        )
+        if run_concurrent:
+            annotate_future = self._annotate_executor.submit(
+                _call_annotate, annotate, baseline, delayed.timestamp, delayed.frame_id
+            )
         if need_prediction:
             if horizon <= 1e-6:
                 predicted = baseline.copy()
+                pred_info = {'confidence': 1.0, 'oobPercent': 0.0, 'disocclusionPercent': 0.0}
             elif previous is not None and 0 < interval <= 1:
                 try:
                     method = settings['method']
                     if method not in self.predictors:
-                        kwargs = {'device': self.device, 'iterations': self.raft_iterations, 'precision': self.precision}
+                        kwargs = {'device': self.device, 'iterations': self.raft_iterations,
+                                  'precision': self.precision, 'flow_width': self.flow_width}
                         if self.raft_weights is not None:
                             kwargs['weights'] = self.raft_weights
                         self.predictors[method] = PredictionView(method, **kwargs)
+                    predictor = self.predictors[method]
                     predict_started = time.monotonic()
                     earlier = pixels(previous)
                     predicted = _call_predict_pair(
-                        self.predictors[method], earlier, baseline, interval, horizon, frame_id=delayed.frame_id
+                        predictor, earlier, baseline, interval, horizon,
+                        frame_id=delayed.frame_id, observation_timestamp=delayed.timestamp,
                     )
                     details['predictionMs'] = (time.monotonic() - predict_started) * 1000
+                    pred_info = dict(getattr(predictor, 'last_info', None) or {})
                 except Exception as error:
                     # A failed estimate is never silently replaced by the reference.
                     self.invalid_predictions += 1
@@ -205,50 +272,94 @@ class ComparisonPipeline:
             else:
                 details['predictionStatus'] = 'buffering'
         if predicted is not None:
-            details.update(predictionReady=True, predictionStatus='ready')
+            details.update(
+                predictionReady=True,
+                predictionStatus='ready',
+                confidence=pred_info.get('confidence'),
+                oobPercent=pred_info.get('oobPercent'),
+                disocclusionPercent=pred_info.get('disocclusionPercent'),
+                modelName=pred_info.get('modelName') or ('RAFT-Small' if settings['method'] == 'raft' else settings['method'].upper()),
+                predictionAgeMs=0.0,
+            )
 
         samples = None
         if evaluate:
-            # The recorder computes metrics on its bounded worker queue. Neither
-            # the baseline nor inference waits for SSIM or image compression.
+            # The recorder computes metrics on raw unannotated BGR frames before any HUD headers.
             samples = {'reference': current, 'delayed': baseline}
             if previous is not None:
                 samples['previous'] = earlier if earlier is not None else pixels(previous)
             if predicted is not None:
                 samples['predicted'] = predicted
+
         metrics = {'enabled': False}
-        if annotate:
+        if annotate_future is not None:
+            annotated, metrics = annotate_future.result()
+        elif annotate:
             # Detection operates on the delayed observation, never leaks reference pixels.
-            try:
-                sig = inspect.signature(annotate)
-                if 'frame_id' in sig.parameters:
-                    annotated, metrics = annotate(baseline, timestamp=delayed.timestamp, frame_id=delayed.frame_id)
-                else:
-                    annotated, metrics = annotate(baseline, timestamp=delayed.timestamp)
-            except (TypeError, ValueError):
-                annotated, metrics = annotate(baseline, timestamp=delayed.timestamp)
+            annotated, metrics = _call_annotate(annotate, baseline, delayed.timestamp, delayed.frame_id)
         else:
             annotated = baseline
 
-        def label(image, title, line):
-            image = image.copy()
+        def label(image, title, line, must_copy=True, accent=(80, 240, 240)):
+            if must_copy:
+                image = image.copy()
             cv2.rectangle(image, (0, 0), (image.shape[1], 42), (12, 16, 20), -1)
-            cv2.putText(image, title, (8, 17), cv2.FONT_HERSHEY_SIMPLEX, .45, (80, 240, 240), 1)
-            cv2.putText(image, line, (8, 34), cv2.FONT_HERSHEY_SIMPLEX, .4, (255, 255, 255), 1)
+            cv2.putText(image, title, (8, 17), cv2.FONT_HERSHEY_SIMPLEX, .45, accent, 1, cv2.LINE_AA)
+            cv2.putText(image, line, (8, 34), cv2.FONT_HERSHEY_SIMPLEX, .4, (255, 255, 255), 1, cv2.LINE_AA)
             return image
 
         panels = []
         if settings['view'] in ('compare', 'delayed'):
-            panels.append(label(annotated, 'DELAYED - NO PREDICTION', f'Injected {settings["delayMs"]} ms | source #{delayed.frame_id}'))
+            panels.append(label(
+                annotated, 'DELAYED - NO PREDICTION',
+                f'Injected {settings["delayMs"]} ms | source #{delayed.frame_id}',
+                must_copy=evaluate and annotated is baseline,
+            ))
         if settings['view'] in ('compare', 'predicted'):
-            panels.append(label(predicted if predicted is not None else np.zeros_like(baseline),
-                'PREDICTED - ESTIMATED VIEW', f'{settings["method"].upper()} | +{horizon:.0f} ms | {details["predictionStatus"]}'))
+            now_mono = time.monotonic()
+            if predicted is not None:
+                model_tag = details.get('modelName') or settings['method'].upper()
+                conf_tag = f' | conf {int(round(pred_info["confidence"] * 100))}%' if pred_info.get('confidence') is not None else ''
+                pred_panel = label(
+                    predicted, 'PREDICTED - ESTIMATED VIEW',
+                    f'{model_tag} | +{horizon:.0f} ms{conf_tag} | {details["predictionStatus"]}',
+                    must_copy=evaluate,
+                )
+                self._last_valid_prediction = (revision, epoch, now_mono, predicted.copy())
+                panels.append(pred_panel)
+            else:
+                cached = self._last_valid_prediction
+                if (
+                    settings['view'] == 'compare'
+                    and cached is not None
+                    and cached[0] == revision
+                    and cached[1] == epoch
+                    and now_mono - cached[2] < 2.0
+                    and cached[3].shape == baseline.shape
+                ):
+                    age_ms = (now_mono - cached[2]) * 1000.0
+                    details['predictionAgeMs'] = round(age_ms, 1)
+                    panels.append(label(
+                        cached[3], 'PREDICTED - STALE ESTIMATE',
+                        f'Last valid ({age_ms:.0f} ms old) | {details["predictionStatus"]}',
+                        must_copy=True, accent=(60, 185, 255),
+                    ))
+                else:
+                    panels.append(label(
+                        np.zeros_like(baseline), 'PREDICTED - ESTIMATED VIEW',
+                        f'{settings["method"].upper()} | +{horizon:.0f} ms | {details["predictionStatus"]}',
+                        must_copy=False, accent=(60, 185, 255),
+                    ))
         if show_reference:
-            panels.append(label(current, 'VEHICLE REFERENCE', 'Newest at sender; also has transmission delay'))
+            panels.append(label(
+                current, 'VEHICLE REFERENCE',
+                'Newest at sender; also has transmission delay',
+                must_copy=evaluate,
+            ))
         details['processingMs'] = (time.monotonic() - started) * 1000
         if not self.is_current(details):
             return None, {**details, 'status': 'stale-or-reset'}, None, metrics
-        # Predicted-only cannot authorize driving on a placeholder.
+        # Predicted-only cannot authorize driving on a placeholder or stale frame.
         if settings['view'] == 'predicted' and predicted is None:
             return None, {**details, 'status': 'unavailable'}, samples, metrics
         return (panels[0] if len(panels) == 1 else np.hstack(panels)), details, samples, metrics
@@ -262,6 +373,7 @@ class ComparisonPipeline:
         meta = predictor.runtime_metadata() if predictor is not None and hasattr(predictor, 'runtime_metadata') else {}
         invalid_total = max(self.invalid_predictions, int(meta.get('invalid_predictions', 0)))
         return {
+            'model': meta.get('model'),
             'device': meta.get('device', self.device),
             'device_name': meta.get('device_name'),
             'compute_capability': meta.get('compute_capability'),

@@ -113,6 +113,7 @@ class RAFT(nn.Module):
             coords1 = coords1 + flow_init.float()
 
         flow_predictions = []
+        flow_up = None
         for itr in range(iters):
             coords1 = coords1.detach()
             corr = corr_fn(coords1) # index correlation volume
@@ -124,6 +125,10 @@ class RAFT(nn.Module):
             # Accumulate coordinates in FP32 to prevent FP16 drift/overflow: F(t+1) = F(t) + \Delta(t)
             coords1 = coords1 + delta_flow.float()
 
+            # In test_mode only the final upsampled flow is returned; skip redundant intermediate upsamples.
+            if test_mode and itr < iters - 1:
+                continue
+
             # upsample predictions in FP32
             if up_mask is None:
                 flow_up = upflow8(coords1 - coords0)
@@ -131,7 +136,8 @@ class RAFT(nn.Module):
                 flow_up = self.upsample_flow(coords1 - coords0, up_mask.float())
 
             flow_up = flow_up.float()
-            flow_predictions.append(flow_up)
+            if not test_mode:
+                flow_predictions.append(flow_up)
 
         if test_mode:
             return (coords1 - coords0).float(), flow_up

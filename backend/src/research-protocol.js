@@ -63,12 +63,17 @@ function validateCommand(action, data = {}) {
 
 function sanitizeComparison(c) {
   if (!c || typeof c !== 'object') return null;
+  const pct = (v) => Number.isFinite(v) && v >= 0 && v <= 100 ? Math.round(v * 10) / 10 : null;
+  const unit = (v) => Number.isFinite(v) && v >= 0 && v <= 1 ? Math.round(v * 1000) / 1000 : null;
   return { delayMs: [0, 100, 200, 500, 800].includes(c.delayMs) ? c.delayMs : null, method: choice(c.method, methods, 'off'), view: choice(c.view, views, 'compare'),
     reference: c.reference === true, status: text(c.status, 40), predictionReady: c.predictionReady === true,
     predictionStatus: text(c.predictionStatus, 80), referenceFrame: number(c.referenceFrame), delayedFrame: number(c.delayedFrame),
     previousFrame: number(c.previousFrame), referenceTimestamp: number(c.referenceTimestamp), delayedTimestamp: number(c.delayedTimestamp),
     horizonMs: number(c.horizonMs, 2000), intervalMs: number(c.intervalMs, 1000), predictionMs: number(c.predictionMs, 60000),
-    processingMs: number(c.processingMs, 60000) };
+    processingMs: number(c.processingMs, 60000),
+    confidence: unit(c.confidence), oobPercent: pct(c.oobPercent), disocclusionPercent: pct(c.disocclusionPercent),
+    modelName: text(c.modelName, 40) || null,
+    predictionAgeMs: number(c.predictionAgeMs, 60000) };
 }
 
 function sanitizeResearch(r) {

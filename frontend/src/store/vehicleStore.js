@@ -44,6 +44,10 @@ const vehicleDefaults = {
   emergency: true,
   activeKeys: new Set(),
   fps: 0,
+  displayedFps: 0,
+  videoResolution: null,
+  renderLatencyMs: null,
+  performance: null,
   packetLoss: 0,
   videoRtt: null,
   telemetryAt: null,
@@ -66,10 +70,11 @@ const useVehicleStore = create((set) => ({
   allowDemo: false,
   // In-memory cockpit preferences (never written to localStorage/sessionStorage)
   audioMuted: false,
-  smoothControls: false,
+  smoothControls: true,
   leftSidebarOpen: true,
   rightSidebarOpen: true,
   eventLogOpen: false,
+  perfHudOpen: true,
   gamepadConnected: false,
   gamepadName: '',
   events: [],
@@ -101,6 +106,45 @@ const useVehicleStore = create((set) => ({
       serverRtt: serverRtt != null ? appendPoint(state.history.serverRtt, serverRtt) : state.history.serverRtt,
     },
   })),
+
+  updateWebRTCStats: ({
+    fps,
+    displayedFps,
+    videoResolution,
+    renderLatencyMs,
+    packetLoss,
+    videoRtt,
+    videoRoute,
+    statsAvailable,
+    streamActive,
+    webrtcStatus,
+    retryCount,
+    error,
+  }) => set((state) => {
+    const next = {};
+    if (fps !== undefined) next.fps = fps;
+    if (displayedFps !== undefined) next.displayedFps = displayedFps;
+    if (videoResolution !== undefined) next.videoResolution = videoResolution;
+    if (renderLatencyMs !== undefined) next.renderLatencyMs = renderLatencyMs;
+    if (packetLoss !== undefined) next.packetLoss = packetLoss;
+    if (videoRtt !== undefined) next.videoRtt = videoRtt;
+    if (videoRoute !== undefined) next.videoRoute = videoRoute;
+    if (statsAvailable !== undefined) next.statsAvailable = statsAvailable;
+    if (streamActive !== undefined) next.streamActive = streamActive;
+    if (webrtcStatus !== undefined) next.webrtcStatus = webrtcStatus;
+    if (retryCount !== undefined) next.retryCount = retryCount;
+    if (error !== undefined) next.error = error;
+    if (fps != null || videoRtt != null || packetLoss != null) {
+      const chartedFps = displayedFps != null && displayedFps > 0 ? displayedFps : fps;
+      next.history = {
+        ...state.history,
+        fps: chartedFps != null ? appendPoint(state.history.fps, chartedFps) : state.history.fps,
+        videoRtt: videoRtt != null ? appendPoint(state.history.videoRtt, videoRtt) : state.history.videoRtt,
+        packetLoss: packetLoss != null ? appendPoint(state.history.packetLoss, packetLoss) : state.history.packetLoss,
+      };
+    }
+    return next;
+  }),
 
   resetVehicle: () => set({
     ...vehicleDefaults,
@@ -135,6 +179,7 @@ const useVehicleStore = create((set) => ({
       comparison: data.comparison || null,
       perception: data.perception || null,
       traffic: data.traffic || null,
+      performance: data.performance || null,
       telemetryAt: now,
       history,
       lastHistoryAt: shouldSample ? now : state.lastHistoryAt,

@@ -4,7 +4,8 @@
  * sparklines, Scene & Perception, Research Telemetry, WebRTC metrics, and
  * pedal/steering telemetry bars.
  */
-import React from 'react';
+import React, { memo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import TelemetryCard from './TelemetryCard';
 import Sparkline from './Sparkline';
 import useVehicleStore from '../../store/vehicleStore';
@@ -12,7 +13,7 @@ import { formatLatency, formatFPS, formatNetworkQuality, formatHeading } from '.
 
 const DIAL_TICKS = [20, 40, 60, 80, 100, 120];
 
-function SpeedGauge({ speed, gear, throttle, brake, emergency, mode, warning, historySpeed, max = 120 }) {
+const SpeedGauge = memo(function SpeedGauge({ speed, gear, throttle, brake, emergency, mode, warning, historySpeed, max = 120 }) {
   const pct = Math.max(0, Math.min(1, speed / max));
   const color = speed < 40 ? '#22c55e' : speed < 80 ? '#f59e0b' : '#ef4444';
   // 270 deg sweep from -135 deg (bottom-left) to +135 deg (bottom-right)
@@ -177,9 +178,9 @@ function SpeedGauge({ speed, gear, throttle, brake, emergency, mode, warning, hi
       </div>
     </div>
   );
-}
+});
 
-function ControlInputBar({ label, value, colorClass, invert = false }) {
+const ControlInputBar = memo(function ControlInputBar({ label, value, colorClass, invert = false }) {
   const pct = Math.abs(value) * 100;
   const side = invert && value < 0;
   return (
@@ -203,12 +204,15 @@ function ControlInputBar({ label, value, colorClass, invert = false }) {
       <span className="text-ghost-text w-10 text-right">{(value * 100).toFixed(0)}%</span>
     </div>
   );
-}
+});
 
 export default function TelemetryPanel() {
   const {
     speed,
     fps,
+    displayedFps,
+    videoResolution,
+    performance,
     latency,
     packetLoss,
     videoRtt,
@@ -227,11 +231,38 @@ export default function TelemetryPanel() {
     research,
     emergency,
     history,
-  } = useVehicleStore();
+  } = useVehicleStore(
+    useShallow((s) => ({
+      speed: s.speed,
+      fps: s.fps,
+      displayedFps: s.displayedFps,
+      videoResolution: s.videoResolution,
+      performance: s.performance,
+      latency: s.latency,
+      packetLoss: s.packetLoss,
+      videoRtt: s.videoRtt,
+      videoRoute: s.videoRoute,
+      networkQuality: s.networkQuality,
+      throttle: s.throttle,
+      brake: s.brake,
+      steer: s.steer,
+      gear: s.gear,
+      heading: s.heading,
+      statsAvailable: s.statsAvailable,
+      perception: s.perception,
+      traffic: s.traffic,
+      streamActive: s.streamActive,
+      comparison: s.comparison,
+      research: s.research,
+      emergency: s.emergency,
+      history: s.history,
+    }))
+  );
 
   const aiActive = streamActive && perception?.enabled && perception?.fresh;
   const latInfo = formatLatency(latency);
-  const fpsInfo = formatFPS(fps);
+  const effectiveDispFps = displayedFps > 0 ? displayedFps : fps;
+  const fpsInfo = formatFPS(effectiveDispFps);
   const netInfo = formatNetworkQuality(networkQuality);
 
   return (
@@ -297,6 +328,12 @@ export default function TelemetryPanel() {
             <span>Prediction horizon: {comparison?.horizonMs == null ? '—' : Math.round(comparison.horizonMs)} ms</span>
             <span>Prediction compute: {comparison?.predictionMs == null ? '—' : Math.round(comparison.predictionMs)} ms</span>
             <span>Total processing: {comparison?.processingMs == null ? '—' : Math.round(comparison.processingMs)} ms</span>
+            <span>
+              Pipeline FPS: Sim {performance?.simFps ?? '—'} · Sensor {performance?.sensorFps ?? '—'} · Stream {performance?.streamFps ?? '—'}
+            </span>
+            <span>
+              Stream: {videoResolution || performance?.resolution || '—'} · Encode {performance?.encodeMs != null ? `${performance.encodeMs} ms` : '—'} · {performance?.device || '—'}
+            </span>
             <span className="text-ghost-muted text-[10px]">Camera-to-display delay: not measured</span>
             <span>Recording: {research.trial?.active ? research.trial.id : 'Off'} · dropped records {research.trial?.dropped || 0}</span>
           </div>
@@ -329,7 +366,7 @@ export default function TelemetryPanel() {
           value={statsAvailable ? fpsInfo.label : '—'}
           colorClass={fpsInfo.colorClass}
           valueClassName="text-xl"
-          subtext="Received frames"
+          subtext={statsAvailable ? `Displayed · Rx ${Math.round(fps)}` : 'Displayed frames'}
         />
         <TelemetryCard
           label="Server RTT"

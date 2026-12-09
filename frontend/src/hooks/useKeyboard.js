@@ -1,10 +1,25 @@
 import { useEffect } from 'react';
 import { socket, researchCommand } from '../services/socket';
 import useVehicleStore from '../store/vehicleStore';
+import { ControlShaper } from '../utils/controlShaper';
 
 const KEYS = new Set(['w', 'a', 's', 'd', ' ', 'r']);
+const CODE_TO_KEY = {
+  KeyW: 'w',
+  KeyA: 'a',
+  KeyS: 's',
+  KeyD: 'd',
+  Space: ' ',
+  KeyR: 'r',
+};
+const CONTROL_TICK_MS = 20; // 50 Hz fixed-rate control loop
 const GAMEPAD_DEADZONE = 0.08;
 let sequence = 0;
+
+function normalizeKey(e) {
+  if (e.code && CODE_TO_KEY[e.code]) return CODE_TO_KEY[e.code];
+  return (e.key || '').toLowerCase();
+}
 
 function readGamepad() {
   if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return null;
@@ -28,23 +43,22 @@ function readGamepad() {
   return null;
 }
 
-function approach(current, target, step) {
-  if (Math.abs(target - current) <= step) return target;
-  return current + Math.sign(target - current) * step;
-}
-
 export default function useKeyboard() {
   useEffect(() => {
     const keys = new Set();
+    const shaper = new ControlShaper();
     let focused = document.hasFocus();
-    let rampedThrottle = 0;
-    let rampedSteer = 0;
+    let lastTickMs = performance.now();
     let prevPadEStop = false;
     let prevPadReverse = false;
 
     const sync = () => useVehicleStore.getState().patch({ activeKeys: new Set(keys) });
 
-    const send = () => {
+    const send = ({ immediateStop = false } = {}) => {
+      const now = performance.now();
+      const dt = Math.max(0.001, Math.min(0.1, (now - lastTickMs) / 1000));
+      lastTickMs = now;
+
       const state = useVehicleStore.getState();
       const pad = readGamepad();
       if (pad && !state.gamepadConnected) {
@@ -58,8 +72,7 @@ export default function useKeyboard() {
       if (pad) {
         if (pad.eStop && !prevPadEStop && socket.connected && state.vehicleConnected) {
           socket.emit('control:emergency', {});
-          rampedThrottle = 0;
-          rampedSteer = 0;
+          shaper.reset({ brake: 1 });
         }
         if (pad.reverseToggle && !prevPadReverse && state.researchVersion && !state.researchPending) {
           researchCommand('direction', { direction: state.research?.direction === 'reverse' ? 'forward' : 'reverse' }).catch(() => {});
@@ -72,45 +85,43 @@ export default function useKeyboard() {
       }
 
       if (!socket.connected || !state.vehicleConnected || state.emergency) {
-        rampedThrottle = 0;
-        rampedSteer = 0;
+        shaper.reset({ brake: 1 });
         return;
       }
       if (state.researchVersion && (state.researchPending || state.research?.mode !== 'MANUAL')) {
-        rampedThrottle = 0;
-        rampedSteer = 0;
+        shaper.reset({ brake: 1 });
         return;
       }
 
-      const enabled = state.streamActive && focused && document.hasFocus() && !document.hidden;
+      const enabled = !immediateStop && state.streamActive && focused && document.hasFocus() && !document.hidden;
       let throttle = 0;
       let brake = !enabled ? 1 : 0;
       let steer = 0;
       let manualInput = false;
 
       if (enabled && pad?.active) {
-        brake = pad.brake;
-        throttle = brake > 0 ? 0 : pad.throttle;
+        brake = Number(pad.brake.toFixed(3));
+        throttle = brake > 0 ? 0 : Number(pad.throttle.toFixed(3));
         steer = Number(pad.steer.toFixed(3));
         manualInput = true;
-        rampedThrottle = throttle;
-        rampedSteer = steer;
+        shaper.throttle = throttle;
+        shaper.brake = brake;
+        shaper.steer = steer;
       } else {
-        const targetThrottle = enabled && keys.has('w') && !keys.has('s') ? 0.5 : 0;
-        const targetSteer = enabled ? (Number(keys.has('d')) - Number(keys.has('a'))) * 0.5 : 0;
-        brake = !enabled || keys.has('s') ? 1 : 0;
-        if (state.smoothControls && enabled && !brake) {
-          rampedThrottle = Number(approach(rampedThrottle, targetThrottle, 0.08).toFixed(3));
-          rampedSteer = Number(approach(rampedSteer, targetSteer, 0.1).toFixed(3));
-          throttle = rampedThrottle;
-          steer = rampedSteer;
-        } else {
-          rampedThrottle = brake ? 0 : targetThrottle;
-          rampedSteer = brake ? 0 : targetSteer;
-          throttle = targetThrottle;
-          steer = targetSteer;
-        }
-        manualInput = enabled && keys.size > 0;
+        const shaped = shaper.step({
+          dt,
+          enabled,
+          smooth: Boolean(state.smoothControls),
+          gasPressed: keys.has('w'),
+          brakePressed: keys.has('s'),
+          leftPressed: keys.has('a'),
+          rightPressed: keys.has('d'),
+          speedKmh: state.speed || 0,
+        });
+        throttle = shaped.throttle;
+        brake = shaped.brake;
+        steer = shaped.steer;
+        manualInput = enabled && (keys.size > 0 || throttle > 0 || brake > 0 || Math.abs(steer) > 0);
       }
 
       socket.volatile.emit('control:direct', {
@@ -124,14 +135,13 @@ export default function useKeyboard() {
 
     const clear = () => {
       keys.clear();
-      rampedThrottle = 0;
-      rampedSteer = 0;
+      shaper.reset({ brake: 1 });
       sync();
-      send();
+      send({ immediateStop: true });
     };
 
     const down = (e) => {
-      const key = e.key.toLowerCase();
+      const key = normalizeKey(e);
       if (!KEYS.has(key)) return;
       if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || (key !== ' ' && e.target.tagName === 'BUTTON')) return;
       if (key === 'r' && !useVehicleStore.getState().researchVersion) return;
@@ -154,15 +164,17 @@ export default function useKeyboard() {
         return;
       }
       if (state.researchVersion && (state.researchPending || state.research?.mode !== 'MANUAL')) return;
-      if (!useVehicleStore.getState().streamActive || useVehicleStore.getState().emergency) return;
+      if (!state.streamActive || state.emergency) return;
+      if (keys.has(key)) return; // Already held; fixed-rate 50 Hz loop handles smooth integration.
       keys.add(key);
       sync();
       send();
     };
 
     const up = (e) => {
-      if (KEYS.has(e.key.toLowerCase())) {
-        keys.delete(e.key.toLowerCase());
+      const key = normalizeKey(e);
+      if (KEYS.has(key) && keys.has(key)) {
+        keys.delete(key);
         sync();
         send();
       }
@@ -204,13 +216,14 @@ export default function useKeyboard() {
     window.addEventListener('gamepaddisconnected', onPadDisconnected);
     document.addEventListener('visibilitychange', visibility);
     document.addEventListener('focusin', focusInput);
-    const timer = setInterval(send, 50);
+    const timer = setInterval(() => send(), CONTROL_TICK_MS);
 
     return () => {
       clearInterval(timer);
       unsubscribe();
       keys.clear();
-      send();
+      shaper.reset({ brake: 1 });
+      send({ immediateStop: true });
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', blur);

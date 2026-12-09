@@ -3,6 +3,7 @@
  * server RTT, and workspace toolbar toggles.
  */
 import React from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import useVehicleStore from '../../store/vehicleStore';
 
 const MODE_STYLE = {
@@ -28,7 +29,23 @@ export default function Header() {
     eventLogOpen,
     unreadAlerts,
     patch,
-  } = useVehicleStore();
+  } = useVehicleStore(
+    useShallow((s) => ({
+      socketConnected: s.socketConnected,
+      vehicleConnected: s.vehicleConnected,
+      latency: s.latency,
+      research: s.research,
+      researchVersion: s.researchVersion,
+      emergency: s.emergency,
+      gear: s.gear,
+      audioMuted: s.audioMuted,
+      leftSidebarOpen: s.leftSidebarOpen,
+      rightSidebarOpen: s.rightSidebarOpen,
+      eventLogOpen: s.eventLogOpen,
+      unreadAlerts: s.unreadAlerts,
+      patch: s.patch,
+    }))
+  );
 
   const activeMode = researchVersion
     ? (research?.mode || 'STOPPED')

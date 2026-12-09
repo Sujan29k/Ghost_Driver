@@ -1,3 +1,4 @@
+import math
 import torch
 import torch.nn.functional as F
 from .utils.utils import bilinear_sampler, coords_grid
@@ -14,6 +15,10 @@ class CorrBlock:
         self.num_levels = num_levels
         self.radius = radius
         self.corr_pyramid = []
+        r = self.radius
+        dx = torch.linspace(-r, r, 2 * r + 1, device=fmap1.device, dtype=fmap1.dtype)
+        dy = torch.linspace(-r, r, 2 * r + 1, device=fmap1.device, dtype=fmap1.dtype)
+        self._delta_lvl = torch.stack(torch.meshgrid(dy, dx, indexing='ij'), dim=-1).view(1, 2 * r + 1, 2 * r + 1, 2)
 
         # all pairs correlation
         corr = CorrBlock.corr(fmap1, fmap2)
@@ -27,19 +32,14 @@ class CorrBlock:
             self.corr_pyramid.append(corr)
 
     def __call__(self, coords):
-        r = self.radius
         coords = coords.permute(0, 2, 3, 1)
         batch, h1, w1, _ = coords.shape
+        delta_lvl = self._delta_lvl
 
         out_pyramid = []
         for i in range(self.num_levels):
             corr = self.corr_pyramid[i]
-            dx = torch.linspace(-r, r, 2*r+1, device=coords.device)
-            dy = torch.linspace(-r, r, 2*r+1, device=coords.device)
-            delta = torch.stack(torch.meshgrid(dy, dx, indexing='ij'), axis=-1)
-
-            centroid_lvl = coords.reshape(batch*h1*w1, 1, 1, 2) / 2**i
-            delta_lvl = delta.view(1, 2*r+1, 2*r+1, 2)
+            centroid_lvl = coords.reshape(batch*h1*w1, 1, 1, 2) / (2**i)
             coords_lvl = centroid_lvl + delta_lvl
 
             corr = bilinear_sampler(corr, coords_lvl)
@@ -57,7 +57,7 @@ class CorrBlock:
 
         corr = torch.matmul(fmap1.transpose(1,2), fmap2)
         corr = corr.view(batch, ht, wd, 1, ht, wd)
-        return corr  / torch.sqrt(torch.tensor(dim).float())
+        return corr * (1.0 / math.sqrt(dim))
 
 class AltCudaCorr(torch.autograd.Function):
     @staticmethod

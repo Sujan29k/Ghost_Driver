@@ -6,15 +6,84 @@ export default function useWebRTC(videoRef) {
   useEffect(() => {
     let pc = null, sessionId = null, candidates = [], previous = null;
     let retryTimer, lastFrameAt = 0, startedAt = 0, retryCount = 0;
+    let rvfcId = null, prevPaintedCount = 0, prevPaintedTs = 0;
+    const paintedTimestamps = [];
+    let latestRenderLatencyMs = null;
     const state = useVehicleStore.getState;
     const patch = (data) => state().patch(data);
+
+    const stopFrameObserver = () => {
+      const v = videoRef.current;
+      if (v && rvfcId != null && typeof v.cancelVideoFrameCallback === 'function') {
+        try { v.cancelVideoFrameCallback(rvfcId); } catch { /* ignore */ }
+      }
+      rvfcId = null;
+      paintedTimestamps.length = 0;
+      prevPaintedCount = 0;
+      prevPaintedTs = 0;
+      latestRenderLatencyMs = null;
+    };
+
+    const startFrameObserver = (videoEl) => {
+      stopFrameObserver();
+      if (!videoEl || typeof videoEl.requestVideoFrameCallback !== 'function') return;
+      const onVideoFrame = (now, metadata) => {
+        if (!pc || videoRef.current !== videoEl) return;
+        paintedTimestamps.push(now);
+        const cutoff = now - 1000;
+        while (paintedTimestamps.length > 0 && paintedTimestamps[0] < cutoff) {
+          paintedTimestamps.shift();
+        }
+        if (Number.isFinite(metadata?.processingDuration) && metadata.processingDuration >= 0) {
+          latestRenderLatencyMs = Math.round(metadata.processingDuration * 10000) / 10;
+        } else if (Number.isFinite(metadata?.expectedDisplayTime) && Number.isFinite(metadata?.presentationTime)) {
+          const delta = metadata.expectedDisplayTime - metadata.presentationTime;
+          if (delta >= 0 && delta < 500) latestRenderLatencyMs = Math.round(delta * 10) / 10;
+        }
+        rvfcId = videoEl.requestVideoFrameCallback(onVideoFrame);
+      };
+      rvfcId = videoEl.requestVideoFrameCallback(onVideoFrame);
+    };
+
+    const measureDisplayedFps = () => {
+      const v = videoRef.current;
+      if (!v || v.readyState < 2) return 0;
+      if (typeof v.requestVideoFrameCallback === 'function') {
+        const now = performance.now();
+        const cutoff = now - 1000;
+        while (paintedTimestamps.length > 0 && paintedTimestamps[0] < cutoff) {
+          paintedTimestamps.shift();
+        }
+        const n = paintedTimestamps.length;
+        if (n < 2) return n;
+        const span = Math.max(now - paintedTimestamps[0], 250);
+        return Math.round(((n - 1) * 1000 / span) * 10) / 10;
+      }
+      if (typeof v.getVideoPlaybackQuality === 'function') {
+        const q = v.getVideoPlaybackQuality();
+        const now = performance.now();
+        const total = q?.totalVideoFrames || 0;
+        if (prevPaintedTs > 0 && now > prevPaintedTs) {
+          const fps = ((total - prevPaintedCount) * 1000) / (now - prevPaintedTs);
+          prevPaintedCount = total;
+          prevPaintedTs = now;
+          return Number.isFinite(fps) && fps >= 0 ? Math.round(fps * 10) / 10 : 0;
+        }
+        prevPaintedCount = total;
+        prevPaintedTs = now;
+      }
+      return 0;
+    };
+
     const close = () => {
       clearTimeout(retryTimer);
+      stopFrameObserver();
       const old = pc; pc = null; sessionId = null; candidates = []; previous = null;
       if (old) { old.onconnectionstatechange = null; old.ontrack = null; old.close(); }
       if (videoRef.current) videoRef.current.srcObject = null;
       patch({ streamActive: false, emergency: true, webrtcStatus: 'idle', sessionId: null,
-        fps: 0, packetLoss: 0, videoRtt: null, statsAvailable: false, videoRoute: 'Unknown' });
+        fps: 0, displayedFps: 0, videoResolution: null, renderLatencyMs: null,
+        packetLoss: 0, videoRtt: null, statsAvailable: false, videoRoute: 'Unknown' });
     };
     const retry = () => {
       if (!socket.connected || !state().vehicleConnected || !state().videoWanted || retryCount >= 3) return;
@@ -47,8 +116,10 @@ export default function useWebRTC(videoRef) {
         };
         peer.ontrack = ({ streams, track }) => {
           if (pc === peer && videoRef.current) {
-            videoRef.current.srcObject = streams[0] || new MediaStream([track]);
-            videoRef.current.play().catch(() => fail(new Error('Video playback failed'), id));
+            const videoEl = videoRef.current;
+            videoEl.srcObject = streams[0] || new MediaStream([track]);
+            startFrameObserver(videoEl);
+            videoEl.play().catch(() => fail(new Error('Video playback failed'), id));
             track.onended = () => { if (pc === peer) fail(new Error('Camera track ended'), id); };
           }
         };
@@ -93,28 +164,51 @@ export default function useWebRTC(videoRef) {
         const local = pair && reports.get(pair.localCandidateId), remote = pair && reports.get(pair.remoteCandidateId);
         const rttMs = Number.isFinite(pair?.currentRoundTripTime) && pair.currentRoundTripTime >= 0
           ? Math.round(pair.currentRoundTripTime * 1000) : null;
-        patch({ videoRtt: rttMs });
-        patch({ videoRoute: local?.candidateType === 'relay' || remote?.candidateType === 'relay' ? 'TURN relay'
-          : local?.candidateType && remote?.candidateType ? 'Direct' : 'Unknown' });
+        const routeLabel = local?.candidateType === 'relay' || remote?.candidateType === 'relay' ? 'TURN relay'
+          : local?.candidateType && remote?.candidateType ? 'Direct' : 'Unknown';
+        const videoEl = videoRef.current;
+        const resolution = videoEl?.videoWidth && videoEl?.videoHeight
+          ? `${videoEl.videoWidth}x${videoEl.videoHeight}` : null;
+        const measuredDispFps = measureDisplayedFps();
+
+        let matchedVideoReport = false;
         reports.forEach((r) => {
           if (r.type !== 'inbound-rtp' || (r.kind || r.mediaType) !== 'video') return;
+          matchedVideoReport = true;
           const frames = Math.max(0, (r.framesDecoded || 0) - (previous?.framesDecoded || 0));
           const fps = r.framesPerSecond ?? (previous ? 1000 * frames / (r.timestamp - previous.timestamp) : 0);
           const lost = Math.max(0, (r.packetsLost || 0) - (previous?.packetsLost || 0));
           const received = Math.max(0, r.packetsReceived - (previous?.packetsReceived || 0));
           const safeFps = Number.isFinite(fps) ? fps : 0;
+          const displayedFps = measuredDispFps > 0 ? measuredDispFps : safeFps;
           const lossPct = 100 * lost / Math.max(1, lost + received);
-          if (frames > 0 && videoRef.current?.readyState >= 2) {
+          const updatePayload = {
+            videoRtt: rttMs,
+            videoRoute: routeLabel,
+            fps: safeFps,
+            displayedFps,
+            videoResolution: resolution,
+            renderLatencyMs: latestRenderLatencyMs,
+            packetLoss: lossPct,
+            statsAvailable: true,
+          };
+          if (frames > 0 && videoEl?.readyState >= 2) {
             lastFrameAt = Date.now(); retryCount = 0;
-            if (!state().streamActive) state().pushEvent('success', 'VIDEO', `WebRTC video active (${state().videoRoute})`);
-            patch({ streamActive: true, webrtcStatus: 'active', retryCount: 0, error: '' });
+            if (!state().streamActive) state().pushEvent('success', 'VIDEO', `WebRTC video active (${routeLabel})`);
+            updatePayload.streamActive = true;
+            updatePayload.webrtcStatus = 'active';
+            updatePayload.retryCount = 0;
+            updatePayload.error = '';
             // Repeated readiness is a received-frame heartbeat, also checked by the backend.
-            socket.emit('stream:ready', { sessionId: id, stats: { fps: safeFps, packetLoss: lossPct, videoRtt: rttMs, backendRttMs: useVehicleStore.getState().latency, browserTimestamp: Date.now() } });
+            socket.emit('stream:ready', { sessionId: id, stats: { fps: safeFps, displayedFps, packetLoss: lossPct, videoRtt: rttMs, backendRttMs: state().latency, browserTimestamp: Date.now() } });
           }
-          patch({ fps: safeFps, packetLoss: lossPct, statsAvailable: true });
-          state().recordNetSample({ fps: safeFps, videoRtt: rttMs, packetLoss: lossPct });
+          // Single atomic store update (replaces 5 separate set() notifications per tick).
+          state().updateWebRTCStats(updatePayload);
           previous = r;
         });
+        if (!matchedVideoReport) {
+          state().updateWebRTCStats({ videoRtt: rttMs, videoRoute: routeLabel });
+        }
         if (state().streamActive && Date.now() - lastFrameAt > 4000) fail(new Error('Camera frames stopped arriving'), id);
       } catch { /* Closing a peer can reject a pending stats request. */ }
     }, 1000);

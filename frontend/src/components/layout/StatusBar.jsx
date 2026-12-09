@@ -3,6 +3,7 @@
  * active mode/delay summary, and link signal bars.
  */
 import React from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import useVehicleStore from '../../store/vehicleStore';
 import { formatNetworkQuality } from '../../utils/formatters';
 
@@ -42,7 +43,22 @@ export default function StatusBar() {
     comparison,
     gamepadConnected,
     smoothControls,
-  } = useVehicleStore();
+  } = useVehicleStore(
+    useShallow((s) => ({
+      carlaStatus: s.carlaStatus,
+      webrtcStatus: s.webrtcStatus,
+      perception: s.perception,
+      streamActive: s.streamActive,
+      networkQuality: s.networkQuality,
+      packetLoss: s.packetLoss,
+      statsAvailable: s.statsAvailable,
+      researchVersion: s.researchVersion,
+      research: s.research,
+      comparison: s.comparison,
+      gamepadConnected: s.gamepadConnected,
+      smoothControls: s.smoothControls,
+    }))
+  );
 
   const aiActive = streamActive && perception?.enabled && perception?.fresh;
   const predictionActive = streamActive && (researchVersion
