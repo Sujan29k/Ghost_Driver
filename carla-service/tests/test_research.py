@@ -246,6 +246,11 @@ class SafetyAndResearchTest(unittest.TestCase):
             self.assertTrue(controls.accept({'commandId': 3, 'throttle': 1, 'brake': 0, 'steer': 0}))
             throttle, _, _ = controls.current()
             self.assertEqual(throttle, 1)
+            state = controller.command({'action': 'direction', 'data': {'direction': 'forward'}, 'commandId': 4})
+            self.assertEqual(state['mode'], 'MANUAL')
+            self.assertFalse(state['stopped'])
+            self.assertFalse(vehicle.applied.reverse)
+            self.assertEqual(controls.current(), (0.0, 1.0, 0.0))
             controls.stop('test')
             controller.close()
 

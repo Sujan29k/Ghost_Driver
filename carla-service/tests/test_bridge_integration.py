@@ -235,13 +235,13 @@ class BridgeIntegrationTest(unittest.IsolatedAsyncioTestCase):
                         result = await operator.call('research:command', {'action': action, 'data': data}, timeout=10)
                         self.assertTrue(result['success'], result)
                         return result['state']
-                    await command('direction', {'direction': 'reverse'})
                     await command('mode', {'mode': 'MANUAL'})
+                    self.assertEqual((await command('direction', {'direction': 'reverse'}))['mode'], 'MANUAL')
                     await operator.call('control:direct', {'sequence': 2, 'throttle': 1, 'brake': 0, 'steer': 0})
                     await asyncio.sleep(.1)
                     self.assertTrue(fake.control.reverse)
                     self.assertEqual(fake.control.throttle, 1)
-                    await command('direction', {'direction': 'forward'})
+                    self.assertEqual((await command('direction', {'direction': 'forward'}))['mode'], 'MANUAL')
                     await command('mode', {'mode': 'AUTONOMOUS'})
                     self.assertTrue(fake.autopilot)
                     count = fake.applied

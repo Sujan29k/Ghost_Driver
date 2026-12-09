@@ -122,7 +122,7 @@ export default function ResearchPanel() {
         </select>
       </label>
       <p className="text-[10px] text-ghost-muted leading-snug">
-        Switch below {research?.directionLimitKmh ?? 1} km/h, then take manual control. W uses 50% throttle; S brakes in either direction.
+        In manual control, slow to {research?.directionLimitKmh ?? 1} km/h or less and press R to switch direction. Press W again to drive; S brakes in either direction.
       </p>
 
       {/* Explicit Driving Authority Buttons */}

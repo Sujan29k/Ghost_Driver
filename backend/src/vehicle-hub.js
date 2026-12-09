@@ -123,9 +123,11 @@ function createVehicleHub(io, { commandTimeout = 750, providerTimeout = 6000, fr
         return reply(ack, { success: false, message: 'Stop the vehicle before changing direction' });
       }
       const previousMode = v.drivingMode;
-      const preserve = previousMode === 'AUTONOMOUS' && !v.emergency && (payload.action === 'trial'
-        || (payload.action === 'scenario' && data.operation === 'start' && data.name !== 'none'));
-      if (!preserve) latch(v, 'Research operation');
+      const manualShift = previousMode === 'MANUAL' && !v.emergency && payload.action === 'direction';
+      const preserve = manualShift || (previousMode === 'AUTONOMOUS' && !v.emergency && (payload.action === 'trial'
+        || (payload.action === 'scenario' && data.operation === 'start' && data.name !== 'none')));
+      if (manualShift) sendControl(v, { throttle: 0, brake: 1, steer: 0 }, 'Changing direction');
+      else if (!preserve) latch(v, 'Research operation');
       const epoch = v.safetyEpoch, owner = socket.id;
       v.pendingResearch = true;
       v.commandId += 1;

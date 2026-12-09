@@ -143,7 +143,7 @@ export default function useKeyboard() {
     const down = (e) => {
       const key = normalizeKey(e);
       if (!KEYS.has(key)) return;
-      if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || (key !== ' ' && e.target.tagName === 'BUTTON')) return;
+      if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || (key !== ' ' && key !== 'r' && e.target.tagName === 'BUTTON')) return;
       if (key === 'r' && !useVehicleStore.getState().researchVersion) return;
       e.preventDefault();
       if (key === ' ') {

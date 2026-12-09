@@ -267,12 +267,21 @@ test('research mode changes await sender acknowledgement and enforce exclusive a
   assert.equal((await request(dashboard, 'control:direct', { sequence: 1, throttle: 1, brake: 0, steer: 0 })).success, false);
   const manual = await request(dashboard, 'research:command', { action: 'mode', data: { mode: 'MANUAL' } });
   assert.equal(manual.state.mode, 'MANUAL');
+  for (const [index, direction] of ['reverse', 'forward'].entries()) {
+    const fresh = event(dashboard, 'telemetry:update');
+    sender.emit('vehicle:telemetry', { ...telemetry, speed: 0 });
+    await fresh;
+    const shifted = await request(dashboard, 'research:command', { action: 'direction', data: { direction } });
+    assert.equal(shifted.state.mode, 'MANUAL');
+    assert.equal(shifted.state.direction, direction);
+    assert.equal((await request(dashboard, 'control:direct', { sequence: index, throttle: 0.5, brake: 0, steer: 0 })).success, true);
+  }
   assert.equal((await request(dashboard, 'control:direct', { sequence: 2, throttle: 1, brake: 0, steer: 0 })).success, true);
   const stop = event(sender, 'control:apply', data => data.emergency);
   await request(dashboard, 'control:emergency');
   assert.equal((await stop).brake, 1);
   assert.equal((await request(dashboard, 'control:direct', { sequence: 3, throttle: 1, brake: 0, steer: 0 })).success, false);
-  assert.deepEqual(acknowledged, ['mode', 'mode']);
+  assert.deepEqual(acknowledged, ['mode', 'mode', 'direction', 'direction']);
   const pending = event(sender, 'research:apply');
   const cancelled = request(dashboard, 'research:command', { action: 'mode', data: { mode: 'AUTONOMOUS' } });
   await pending;

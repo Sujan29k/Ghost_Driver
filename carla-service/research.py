@@ -88,11 +88,10 @@ class ResearchController:
         action, data = request['action'], request.get('data', {})
         generation = self.controls.begin_operation(request['commandId'], request.get('expectedGeneration'))
         self.recorder.record('operation:received', {'action': action, 'data': data})
-        # Only scenario activation and recording can preserve autonomous authority.
-        # Resets/configuration/gear changes always arrive behind a sequenced stop.
+        # Direction changes apply their own brake with the new gear below.
         preserve = (action == 'trial' or (action == 'scenario' and data.get('operation') == 'start'
                     and data.get('name') != 'none'))
-        if not preserve:
+        if not preserve and action != 'direction':
             with self.actuation_lock:
                 self._disable_autopilot()
                 self.vehicle.apply_control(self.carla.VehicleControl(brake=1.0, reverse=self.controls.reverse))
@@ -159,13 +158,19 @@ class ResearchController:
             log.info('Driving mode acknowledged: %s', mode)
             self.recorder.record('mode:acknowledged', {'mode': mode, 'route': self.routes.snapshot()})
         elif action == 'direction':
-            self._stopped()
             if data.get('direction') not in ('forward', 'reverse'):
                 raise ValueError('Invalid direction')
-            with self.controls.lock:
-                if generation != self.controls.generation:
-                    raise ValueError('Direction change cancelled by safety stop')
-                self.controls.reverse = data['direction'] == 'reverse'
+            with self.actuation_lock:
+                self._stopped()
+                with self.controls.lock:
+                    if generation != self.controls.generation:
+                        raise ValueError('Direction change cancelled by safety stop')
+                    if self.controls.mode == 'AUTONOMOUS':
+                        raise ValueError('Stop autonomous driving before changing direction')
+                    self.controls.values = (0.0, 1.0, 0.0)
+                    self.controls.reverse = data['direction'] == 'reverse'
+                self._disable_autopilot()
+                self.vehicle.apply_control(self.carla.VehicleControl(brake=1.0, reverse=self.controls.reverse))
             self.recorder.record('direction', {'direction': data['direction']})
         elif action == 'video':
             if self.pipeline is None:

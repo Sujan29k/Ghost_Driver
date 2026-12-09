@@ -229,6 +229,11 @@ test('research UI acknowledges modes, clears held keys, compares views and expos
     await panel.getByRole('button', { name: 'Take manual control', exact: true }).click();
     await expect(panel).toContainText('Pending sender acknowledgement');
     await expect(panel).toContainText('Acknowledged: MANUAL');
+    for (const direction of ['reverse', 'forward']) {
+      await page.keyboard.press('r');
+      await expect(panel).toContainText('Direction: ' + direction);
+      await expect(panel).toContainText('Acknowledged: MANUAL');
+    }
     await page.keyboard.down('w');
     await expect(mock.locator('#control')).toContainText('Throttle 0.5');
     await page.keyboard.press('Space');
