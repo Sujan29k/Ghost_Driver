@@ -34,10 +34,10 @@ def _fake_torch(cuda_available=False, capability=(8, 9), name='NVIDIA GeForce RT
 
 
 class PrecisionSelectionTest(unittest.TestCase):
-    def test_default_raft_iterations_is_six_and_overridable(self):
-        self.assertEqual(DEFAULT_RAFT_ITERATIONS, 6)
+    def test_default_raft_iterations_is_ten_and_overridable(self):
+        self.assertEqual(DEFAULT_RAFT_ITERATIONS, 10)
         env = {'SENDER_TOKEN': 'x' * 40, 'BACKEND_URL': 'https://sender.example.test', 'AI_MODE': 'yolo'}
-        self.assertEqual(parse_args([], env).raft_iterations, 6)
+        self.assertEqual(parse_args([], env).raft_iterations, 10)
         self.assertEqual(parse_args([], env).precision, 'auto')
         self.assertEqual(parse_args([], {**env, 'RAFT_ITERATIONS': '9', 'AI_PRECISION': 'fp32'}).raft_iterations, 9)
         self.assertEqual(parse_args([], {**env, 'RAFT_ITERATIONS': '9', 'AI_PRECISION': 'fp32'}).precision, 'fp32')
@@ -200,7 +200,7 @@ class RaftFallbackAndManifestTest(unittest.TestCase):
         self.assertEqual(out3.dtype, np.float32)
 
         self.assertEqual([c['mixed_precision'] for c in calls], [True, False, True, False, False])
-        self.assertTrue(all(c['iters'] == 6 for c in calls))
+        self.assertTrue(all(c['iters'] == DEFAULT_RAFT_ITERATIONS for c in calls))
         meta = raft.runtime_metadata()
         self.assertTrue(meta['fallback_occurred'])
         self.assertEqual(meta['fallback_count'], 2)

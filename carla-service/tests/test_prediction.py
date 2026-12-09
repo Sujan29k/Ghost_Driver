@@ -82,7 +82,7 @@ class PredictionTest(unittest.TestCase):
     def test_horizon_motion_scale_damps_long_horizons_and_default_flow_width(self):
         from prediction import DEFAULT_FLOW_WIDTH, DEFAULT_RAFT_ITERATIONS, horizon_motion_scale
         self.assertEqual(DEFAULT_FLOW_WIDTH, 480)
-        self.assertEqual(DEFAULT_RAFT_ITERATIONS, 6)
+        self.assertEqual(DEFAULT_RAFT_ITERATIONS, 10)
         s200 = horizon_motion_scale(200)
         s800 = horizon_motion_scale(800)
         self.assertGreater(s200, s800)

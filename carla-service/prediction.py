@@ -27,7 +27,9 @@ from precision import select_precision
 log = logging.getLogger('ghostdriver')
 
 DEFAULT_RAFT_WEIGHTS = Path(__file__).parent / 'ghostdriver/models/raft-small.pth'
-DEFAULT_RAFT_ITERATIONS = 6
+DEFAULT_RAFT_ITERATIONS = 10
+DEFAULT_PANSTAB_MOTION_SCALE = 0.5
+DEFAULT_PANSTAB_MAX_DISPLACEMENT = 160.0
 DEFAULT_MAX_FP16_FAILURES = 3
 DEFAULT_FLOW_WIDTH = 480
 
@@ -143,8 +145,8 @@ def _clean_flow_outliers_np(flow_f32):
     return clean
 
 
-def warp_flow_cpu_rk2(current, flow, interval, horizon_ms, motion_scale=None,
-                      max_displacement=110.0, pan_damp_k=2.8, pan_soft_cap=26.0,
+def warp_flow_cpu_rk2(current, flow, interval, horizon_ms, motion_scale=DEFAULT_PANSTAB_MOTION_SCALE,
+                      max_displacement=DEFAULT_PANSTAB_MAX_DISPLACEMENT, pan_damp_k=2.8, pan_soft_cap=26.0,
                       pan_override_px=None):
     """CPU fallback: Pan-stabilized full-res Semi-Lagrangian RK2 advection + Lanczos-4 pull warp."""
     import cv2
@@ -406,8 +408,8 @@ class _GpuPanStabLanczosWarper:
 
         return _PanStabLanczosMod().to(device).eval()
 
-    def warp(self, current, flow_f32, interval, horizon_ms, motion_scale=None,
-             max_displacement=110.0, pan_damp_k=2.8, pan_soft_cap=26.0, pan_override_px=None):
+    def warp(self, current, flow_f32, interval, horizon_ms, motion_scale=DEFAULT_PANSTAB_MOTION_SCALE,
+             max_displacement=DEFAULT_PANSTAB_MAX_DISPLACEMENT, pan_damp_k=2.8, pan_soft_cap=26.0, pan_override_px=None):
         import numpy as np
         torch = self.torch
         h, w = current.shape[:2]
@@ -831,8 +833,8 @@ class PredictionView:
             flow[..., 1] *= np.float32(height / size[1])
         return validate_flow_array(flow, (height, width))
 
-    def warp_with_flow(self, current, flow, interval, horizon_ms, motion_scale=None,
-                       max_displacement=110.0, pan_damp_k=2.8, pan_soft_cap=26.0):
+    def warp_with_flow(self, current, flow, interval, horizon_ms, motion_scale=DEFAULT_PANSTAB_MOTION_SCALE,
+                       max_displacement=DEFAULT_PANSTAB_MAX_DISPLACEMENT, pan_damp_k=2.8, pan_soft_cap=26.0):
         """Warp using the active PanStab-Lanczos warper with explicit damping/cap parameters."""
         if self._gpu_warper is not None:
             predicted, info = self._gpu_warper.warp(

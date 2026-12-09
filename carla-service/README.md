@@ -80,18 +80,18 @@ existing `.env` values still apply. Actual FPS depends on GPU, simulator and tra
 For a lighter RAFT test, run this from the project root on the GPU computer:
 
 ```powershell
-.\carla-service\.venv312\Scripts\python.exe .\carla-service\bridge.py --prediction raft --ai-fps 30 --raft-iterations 6 --view predicted
+.\carla-service\.venv312\Scripts\python.exe .\carla-service\bridge.py --prediction raft --ai-fps 30 --raft-iterations 10 --view predicted
 ```
 
 Predicted-only sends one panel and avoids YOLO annotation work in the research
-pipeline. The default is 6 RAFT refinement iterations with automatic FP16 mixed
+pipeline. The default is 10 RAFT refinement iterations with automatic FP16 mixed
 precision (`AI_PRECISION=auto`) on supported NVIDIA CUDA GPUs (Compute
 Capability >= 7.0) and FP32 fallback on CPU, older GPUs, or numerical
 instability. Existing sender `.env` files retain their saved value: set
-`RAFT_ITERATIONS=6` (or `9` for the previous baseline) and `AI_PRECISION=auto`
+`RAFT_ITERATIONS=10` (or `9` for the previous baseline) and `AI_PRECISION=auto`
 (or `fp32`), or pass `--raft-iterations` / `--precision`, and restart the
 sender. The live pipeline, model checks and offline benchmark share the
-6-iteration default. The FPS and accuracy difference must be measured on the
+10-iteration default. PanStab uses a fixed motion scale of 0.5 and a 160 px displacement cap. The FPS and accuracy difference must be measured on the
 GPU computer.
 Check the startup log for `RAFT-Small device: cuda:0` and compare
 dashboard FPS and prediction compute time against the original configuration.

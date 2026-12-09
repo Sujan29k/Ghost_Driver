@@ -176,7 +176,7 @@ def main():
     parser.add_argument('--raft-iterations', type=int, default=DEFAULT_RAFT_ITERATIONS, help='Match the sender setting for comparable results (default: %(default)s)')
     parser.add_argument('--warp-mode', choices=('panstab', 'legacy'), default='panstab',
                         help='Warper to benchmark: panstab (active full-res RK2+Lanczos) or legacy (single-step Euler linear)')
-    parser.add_argument('--scales', type=scale_value, nargs='+', default=[0.7, 1.0])
+    parser.add_argument('--scales', type=scale_value, nargs='+', default=[0.5, 0.7, 1.0])
     parser.add_argument('--caps', type=cap_value, nargs='+', default=[80, 160, None])
     parser.add_argument('--pan-damp-k', type=float, default=2.8)
     parser.add_argument('--pan-soft-cap', type=cap_value, default=26.0)
