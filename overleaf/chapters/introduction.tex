@@ -1,0 +1,12 @@
+\chapter{Introduction}
+A parked vehicle appears near the edge of the operator's screen as the simulated car enters a bend. By the time the operator sees the image and steers away, the car may already be closer to the obstruction. A second correction based on another old image can carry the car past the intended line. The research problem is how to present a useful estimate of the current scene while keeping the age and uncertainty of that estimate visible.
+
+\section{Objectives and scope}
+The engineering objective is to connect a browser operator to a remote CARLA vehicle with explicit control ownership and a braking fallback. The experimental objective is to compare two views of the same drive: the most recent image available under an imposed delay, and an image predicted from that same delayed history. The evaluation has two outcomes: image fidelity and operator performance. A prediction could improve the average appearance of the road yet misplace a newly visible obstacle. Both outcomes therefore matter.
+
+The project covers simulation, direct manual control, supervised route following, takeover requests, and recording experimental evidence. Its scope ends at the simulator actuator. Claims about physical vehicle stopping distances or suitability for public roads would require separate evidence.
+
+\section{Requirements and feasibility}
+The operator must be able to identify the selected vehicle, see whether frames are arriving, steer or brake when authorized, and stop the vehicle from either active driving mode. The experiment must preserve timestamps, align all views to one target time and record the selected condition. A delayed inference result must expire after a reset. Reconnection must leave driving stopped until the operator explicitly resumes it.
+
+The simulator makes it practical to repeat a hazard without exposing a road user to it. The browser can run on an ordinary operator laptop while rendering and inference share a remote GPU. This reuses available hardware but puts the camera, models and encoder in competition for time. Cross-network operation also depends on an available relay when direct connectivity fails. These resource and connectivity assumptions require a two-computer acceptance test. Operator participation additionally calls for consent and a trial identifier that keeps personal details out of the event log.

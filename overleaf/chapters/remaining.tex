@@ -1,0 +1,14 @@
+\chapter{Challenges, Limitations, and Remaining Work}
+\section{Where prediction can fail}
+Flow extrapolation assumes that recent motion continues. When a car turns or brakes, that assumption can fail between observations. At an occlusion boundary, a surface revealed in the target image may have been hidden in both input images. Warping the old frame then stretches an adjacent texture into the missing region. A small pedestrian can occupy too few pixels to influence an image-wide score strongly. For this reason the evaluation should retain examples where prediction is worse than repeat and examine foreground edges alongside aggregate metrics.
+
+A second challenge is the time spent making the prediction. Even a visually accurate frame may arrive too late to guide a maneuver. Browser receipt times and simulator timestamps come from different clocks. The planned evaluation records the injected horizon, sender processing time, received frame rate and network round-trip time separately. This preserves the distinction between an experimental delay setting and the age experienced at the screen.
+
+\section{Validation sequence}
+\begin{enumerate}
+\item \textbf{Verify the target setup.} Resolve the recorded configuration discrepancy; match the CARLA client and server versions; exercise the camera, model loading and brake latch on the GPU workstation. Record the exact software revision, model hashes and device settings.
+\item \textbf{Check the complete connection.} Connect the operator laptop over a second network. Record decoded video and input acknowledgements on both direct and relay paths. Interrupt monitoring during supervised driving and verify that braking persists after reconnect. Collect the dashboard, comparison, takeover and relay captures listed in Appendix~\ref{app:evidence}.
+\item \textbf{Measure the processing budget.} Replay matched conditions with single- and half-precision inference. Log sustained frame rate, inference time, fallback events and recording drops. Check aligned saved images for long-horizon distortions. Keep hardware, resolution and model settings fixed between precision conditions.
+\item \textbf{Run paired operator trials.} Give each participant practice on a separate route, then counterbalance the order of delayed-only and predicted-only views. Hide the reference and keep the route, hazard configuration, visual delay and recording settings comparable. Record completion, collisions, lane events and takeover timing, including aborted trials. Compare paired differences within each operator and report variation across operators and scenarios.
+\end{enumerate}
+CARLA advances asynchronously in this implementation. A repeated seed can reproduce a configuration without reproducing the exact trajectory. Saved frames give the cleaner paired comparison of image quality; repeated drives address the separate question of operator response.

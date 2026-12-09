@@ -1,0 +1,31 @@
+\chapter{Experiments, Results, and Discussion}
+\section{Does limiting extrapolation help at long delays?}
+An earlier prototype evaluated stored CARLA sequences under six weather conditions. At each tested horizon the repeat baseline displayed the delayed frame; the models extrapolated to the reference time. Table~\ref{tab:ablation} recomputes an equal-weight mean of the six condition means in the archived CSVs. Each configuration contains 515 frame pairs across the weather and horizon combinations. The constrained configuration combines a stepwise warp, damping and a displacement cap. Its difference from the unrestricted run measures the combined configuration change.
+
+\begin{table}[htbp]\centering
+\caption{Historical replay. Each cell gives PSNR (dB) and SSIM, rounded from the archived condition summaries.}\label{tab:ablation}
+\begin{tabular}{@{}lccc@{}}\toprule
+Horizon & Repeat & Unrestricted RAFT & Constrained RAFT\\\midrule
+200 ms & 21.54 / .669 & 24.13 / .764 & 23.76 / .740\\
+500 ms & 19.86 / .635 & 19.97 / .628 & 21.29 / .693\\
+800 ms & 19.10 / .617 & 18.18 / .563 & 20.26 / .677\\\bottomrule
+\end{tabular}
+\end{table}
+
+At 800 ms the unrestricted prediction scored below the simple repeat on both measures. Constraining the warp recovered about 1.17 dB over repeat. At 200 ms the unrestricted approach scored highest. A single tuning choice therefore trades short-horizon accuracy for protection against excessive displacement at longer horizons. Figure~\ref{fig:ablation} reproduces the project's historical plot; Table~\ref{tab:ablation} uses the stored, rounded CSV inputs.
+
+\begin{landscape}
+\begin{figure}[p]\centering
+\includegraphics[width=\linewidth,height=.85\textheight,keepaspectratio]{figures/fig11_sudip_work_damping_ablation.png}
+\caption{Offline comparison across prediction horizons. Source: the project damping study on the historical prototype branch.}\label{fig:ablation}
+\end{figure}
+\end{landscape}
+
+\section{Does the ordering hold across scenes?}
+A larger archived run used stepwise extrapolation with unit damping, no displacement cap and 20 RAFT iterations. The CSV records 28,877 pairs per method across six weather conditions and three delays. At 200 ms in the dust-at-sunset condition, SSIM was .862 for repeat, .905 for Farneb\"ack and .920 for RAFT. In clear traffic at the same delay, Farneb\"ack achieved 25.53 dB against RAFT's 24.61 dB, while their SSIM values were close (.861 and .863). Method choice depends on scene and metric. These are comparisons on correlated frames in stored sequences; the pair count cannot stand in for an equal number of independent drives. The current bridge uses its own warp and runtime settings. An end-to-end trial must measure its inference cost as well as reconstruction quality.
+
+\section{What does the detector training record establish?}
+The stored YOLOv8n run used the COCO128 configuration and a 640-pixel input setting. Comparing the first and final rows of the 50-epoch training log, precision rose from .656 to .795, recall from .543 to .758, and mAP at a 0.50 overlap threshold from .626 to .828. This comparison uses the initial epoch as the within-run reference. COCO128 reuses the same small image set for validation, so the increase documents fitting on that configuration. It leaves open how reliably the model detects traffic in new CARLA sessions. Its standard classes also leave hazards such as floodwater outside the trained label set.
+
+\section{What evidence exists for operator performance?}
+The available JSON and CSV evaluation examples illustrate the output format using synthetic input. Local browser tests exercise interaction and braking. Neither source contains a comparison of human drivers under the two display conditions. The repository evidence reviewed here supports software verification and offline visual comparisons. Route completion, takeover response and collision differences between displays remain open outcomes. Appendix~\ref{app:evidence} identifies the records behind the reported results.

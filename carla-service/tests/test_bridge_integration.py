@@ -13,10 +13,10 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 try:
-    import numpy as np
-    import socketio
-    from aiortc import RTCPeerConnection, RTCConfiguration, RTCSessionDescription
-    from aiortc.sdp import candidate_from_sdp
+    import numpy as np  # type: ignore
+    import socketio  # type: ignore
+    from aiortc import RTCPeerConnection, RTCConfiguration, RTCSessionDescription  # type: ignore
+    from aiortc.sdp import candidate_from_sdp  # type: ignore
     AVAILABLE = True
 except ImportError:
     AVAILABLE = False

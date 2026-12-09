@@ -1,0 +1,15 @@
+\chapter*{Abstract}\addcontentsline{toc}{chapter}{Abstract}
+A remote driver steers using a view captured earlier. GhostDriver investigates whether extrapolating motion in that view can help the operator judge the simulated vehicle's current position. A CARLA workstation sends camera video to a browser and accepts authenticated driving commands. The experiment introduces a known visual delay, estimates motion from two available images, and compares the reconstructed view with a later image reserved for evaluation. In historical offline replay, limiting the extrapolated displacement improved reconstruction at the longest tested delay. The same intervention reduced accuracy at the shortest delay relative to unrestricted extrapolation. Local software tests exercise command ownership, braking and frame alignment. The remaining research question is whether the improvement in image similarity translates into better driving decisions once computation time, real network conditions and human response are included.
+\tableofcontents\listoffigures\listoftables
+\chapter*{Abbreviations}\addcontentsline{toc}{chapter}{Abbreviations}
+\begin{tabularx}{\linewidth}{lX}
+CARLA & Car Learning to Act\\
+GPU & Graphics processing unit\\
+mAP & Mean average precision\\
+PSNR & Peak signal-to-noise ratio\\
+RAFT & Recurrent All-Pairs Field Transforms\\
+SSIM & Structural similarity index measure\\
+TURN & Traversal Using Relays around NAT (network address translation)\\
+WebRTC & Web Real-Time Communication\\
+YOLO & You Only Look Once
+\end{tabularx}

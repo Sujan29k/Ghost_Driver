@@ -1,0 +1,16 @@
+\chapter{Work Completed}
+The implementation connects an operator interface, a session coordinator and a simulator bridge. The code paths support both a basic camera session and a research session with controlled display delay. Table~\ref{tab:work} summarizes what evidence exists for each part. The verification records describe local tests and fixtures; the combined system on the intended workstations remains an acceptance milestone.
+
+\begin{table}[htbp]\centering\small
+\caption{Midterm implementation and verification evidence.}\label{tab:work}
+\begin{tabularx}{\linewidth}{@{}p{.20\linewidth}XX@{}}\toprule
+Component & Implemented behaviour & Evidence and scope\\\midrule
+Session backend & Authenticates peers, enforces a single owner and rejects stale control transitions. & Backend integration suite exercises socket messages and stop races on localhost.\\
+Browser cockpit & Displays received video and network state; supports braking, manual input and research controls. & Chrome workflows use a synthetic video sender.\\
+CARLA bridge & Separates video processing from actuator updates and applies takeover braking. & Transport fixtures substitute simulator actors; real map and vehicle behaviour need live confirmation.\\
+Predictive display & Selects a delayed history pair, estimates motion and rejects expired work after resets. & Prediction and research tests cover timing, buffer epochs and output alignment.\\
+Recorder and evaluator & Preserve raw paired observations, count dropped recording work and summarize trial outcomes. & Synthetic aligned data exercise scoring and report generation.\\\bottomrule
+\end{tabularx}
+\end{table}
+
+The October 28 validation log reports 16 passing backend tests and four browser workflows passing across the documented runs. The December 7 defense audit records a separate Windows Python run with 50 passes, five skips and two configuration errors out of 57 tests. The skips involved the optional transport dependency; the errors arose from a prediction-enabled configuration with perception disabled. These counts describe the recorded environments and revisions. The mixed outcomes make a fresh target-host run particularly important before collecting operator data.

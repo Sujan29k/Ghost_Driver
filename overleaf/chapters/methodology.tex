@@ -1,0 +1,33 @@
+\chapter{Methodology and System Design}
+\section{Following one frame and one command}
+The camera attached to the CARLA vehicle delivers an image and simulation timestamp to the Python bridge on the simulation host. The bridge puts the observation into a bounded history. A video worker selects the required view, optionally annotates the delayed image with detections, and supplies the resulting video to the WebRTC sender. The React dashboard decodes the stream and reports whether new frames actually arrive. The Express backend uses Socket.IO to authenticate the peers and exchange session information. Once connected, video travels between peers directly or through a TURN relay. Figure~\ref{fig:architecture} places these responsibilities on the two machines.
+
+On the return path, a steering input becomes a sequenced manual control message. The backend checks ownership and authority before forwarding it. The Python actuator loop applies an accepted command to the simulated vehicle. A mode change follows a separate acknowledgement path: the dashboard can display the new authority after the bridge has applied it. A newer stop invalidates a late acknowledgement. This prevents an earlier request to drive from taking effect after the operator has pressed stop.
+
+\begin{landscape}
+\begin{figure}[p]\centering
+\includegraphics[width=\linewidth,height=.86\textheight,keepaspectratio]{figures/arch_system_architecture.png}
+\caption{System architecture. The simulation host supplies camera video; the operator workstation manages the session and presents the driving interface. Source: GhostDriver architecture diagram.}\label{fig:architecture}
+\end{figure}
+\end{landscape}
+
+\section{Constructing a causal prediction}
+Let $t_r$ be the newest simulation timestamp and $D$ the configured visual delay. Choose the latest observation $d$ satisfying $t_d\leq t_r-D$ and its earlier neighbour $p$. The predictor receives only $p$ and $d$. The current reference image $r$ is reserved for evaluation or an explicitly selected comparison panel. Define the observed spacing $\Delta=t_d-t_p$ and the prediction horizon $h=t_r-t_d$. Using these measured intervals accommodates skipped frames.
+
+The baseline displays $d$ unchanged. For prediction, the bridge estimates backward flow $F$ from $d$ toward $p$ using RAFT-Small or Farneb\"ack. For each target pixel $x$, it samples the delayed image at a displaced location:
+\begin{equation}
+ \hat I_r(x)=I_d\!\left(x+\operatorname{cap}_{L}\!\left(s\,\frac{h}{\Delta}F(x)\right)\right).
+\end{equation}
+Here the cap limits vector length while retaining direction. The implementation in \texttt{prediction.py} defaults to $s=0.7$ and $L=80$ pixels. A large observed movement or long horizon can otherwise shift a foreground edge far beyond its plausible position. Damping can also underpredict genuine fast motion. Figure~\ref{fig:flow} shows where the reference branches away from prediction.
+
+\begin{landscape}
+\begin{figure}[p]\centering
+\includegraphics[width=\linewidth,height=.86\textheight,keepaspectratio]{figures/dfd_level_2_prediction.png}
+\caption{Prediction data flow. Follow the delayed history into motion estimation and the reference frame into comparison and scoring. Source: GhostDriver prediction diagram.}\label{fig:flow}
+\end{figure}
+\end{landscape}
+
+\section{Driving authority and measurement}
+In manual mode the bridge monitors command freshness. The documented manual watchdog applies braking after 750 ms without updates. Autonomous mode delegates route following to CARLA Traffic Manager and requires fresh supervision. A hazard trigger can request takeover, disable autonomous driving and latch the brakes. The operator must acknowledge and deliberately re-establish control. A stream reconnect alone cannot release braking.
+
+The recorder stores the configuration, event order, frame identifiers, simulation timestamps and trial outcome. The evaluator checks that each delayed input preceded the cutoff and that both candidate images share a reference. It computes mean absolute pixel error, PSNR and SSIM on unannotated images. PSNR expresses pixel error on a logarithmic scale; SSIM compares local structure, brightness and contrast~\cite{wang2004ssim}. Higher values are favourable for both latter metrics. Route completion, collisions and takeover response are separate task outcomes. Round-trip network time, model inference time and the injected visual delay measure different intervals.
