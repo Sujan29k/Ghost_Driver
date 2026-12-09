@@ -32,17 +32,18 @@ class ResearchController:
         self.sensors = []
         self.collision = False
         self.obstacle_at = 0
+        self.obstacle_description = "obstacle ahead"
         self.previous_mode = 'STOPPED'
         self.acknowledged_mode = 'STOPPED'
         self.tm = None
 
     def attach_sensors(self):
         library = self.world.get_blueprint_library()
-        def add(name, callback, attributes=None):
+        def add(name, callback, attributes=None, transform=None):
             bp = library.find(name)
             for key, value in (attributes or {}).items():
                 bp.set_attribute(key, str(value))
-            sensor = self.world.spawn_actor(bp, self.carla.Transform(), attach_to=self.vehicle)
+            sensor = self.world.spawn_actor(bp, transform or self.carla.Transform(), attach_to=self.vehicle)
             self.sensors.append(sensor)
             sensor.listen(callback)
         def collision(event):
@@ -51,7 +52,10 @@ class ResearchController:
             self.recorder.record('sensor:collision', {'simulationFrame': event.frame,
                 'otherActor': event.other_actor.id, 'type': event.other_actor.type_id})
         def obstacle(event):
+            if event.other_actor.id == self.vehicle.id:
+                return
             with self.state_lock:
+                self.obstacle_description = f"{event.other_actor.type_id} at {event.distance:.1f} m"
                 self.obstacle_at = time.monotonic()
             self.recorder.record('sensor:obstacle', {'simulationFrame': event.frame, 'distance': event.distance})
         def lane(event):
@@ -59,8 +63,13 @@ class ResearchController:
                 'markings': [str(mark.type) for mark in event.crossed_lane_markings]})
         add('sensor.other.collision', collision)
         add('sensor.other.lane_invasion', lane)
+        # Sweep forward from the bumper with clearance above the road surface.
+        box = self.vehicle.bounding_box
+        mount = self.carla.Transform(self.carla.Location(
+            x=box.location.x + box.extent.x + 0.05, y=box.location.y,
+            z=max(0.75, box.location.z)))
         add('sensor.other.obstacle', obstacle, {'distance': 12, 'hit_radius': .5,
-            'only_dynamics': 'false', 'sensor_tick': .2})
+            'only_dynamics': 'false', 'sensor_tick': .2}, transform=mount)
 
     def speed(self):
         v = self.vehicle.get_velocity()
@@ -105,7 +114,7 @@ class ResearchController:
                 if any(not sensor.is_alive for sensor in self.sensors):
                     raise ValueError('Required safety sensor unavailable')
                 if time.monotonic() - self.obstacle_at < .7:
-                    raise ValueError('Clear the active obstacle before returning to autonomy')
+                    raise ValueError(f'Obstacle sensor detected {self.obstacle_description}. Clear the path before starting autonomy.')
                 self.routes.select(self.routes.name or 'straight')
                 if self.tm is None:
                     self.tm = self.client.get_trafficmanager(self.tm_port)

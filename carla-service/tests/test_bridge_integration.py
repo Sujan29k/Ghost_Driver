@@ -33,7 +33,8 @@ class FakeCarla:
         self.applied = 0
         self.location = SimpleNamespace(x=0, y=0, z=0)
         self.control = SimpleNamespace(throttle=0, brake=1, steer=0, gear=0, reverse=False)
-        self.vehicle = SimpleNamespace(id=1, set_autopilot=lambda enabled, *_: setattr(self, 'autopilot', enabled),
+        self.vehicle = SimpleNamespace(id=1,
+            bounding_box=SimpleNamespace(location=SimpleNamespace(x=0, y=0, z=.7), extent=SimpleNamespace(x=2)), set_autopilot=lambda enabled, *_: setattr(self, 'autopilot', enabled),
             get_velocity=lambda: SimpleNamespace(x=0, y=0, z=0), get_location=lambda: self.location,
             is_at_traffic_light=lambda: False,
             apply_control=self.apply, get_control=lambda: self.control,
