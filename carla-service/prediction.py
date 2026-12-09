@@ -208,10 +208,12 @@ def warp_flow_cpu_rk2(current, flow, interval, horizon_ms, motion_scale=None,
     mag = cv2.magnitude(dx, dy)
     if not np.isfinite(mag).all():
         raise ValueError('Scaled optical-flow displacement contains NaN or Inf')
+    capped_frac = 0.0
     if max_displacement is not None:
         cap = np.float32(max_displacement)
         mask = mag > cap
         if mask.any():
+            capped_frac = float(mask.mean())
             sc = cap / mag[mask]
             dx[mask] *= sc
             dy[mask] *= sc
@@ -237,6 +239,8 @@ def warp_flow_cpu_rk2(current, flow, interval, horizon_ms, motion_scale=None,
         'confidence': round(conf, 3),
         'oobPercent': round(oob_frac * 100.0, 1),
         'disocclusionPercent': round(disocc_frac * 100.0, 1),
+        'cappedFraction': capped_frac,
+        'cappedPercent': round(capped_frac * 100.0, 2),
         'pan': (pan_x_meas, pan_y_meas),
     }
 
@@ -258,8 +262,7 @@ class _GpuPanStabLanczosWarper:
         self._graphs = {}
         self._lock = threading.Lock()
 
-    def _build_module(self, h, w, n_steps, gate_lo=0.30, gate_hi=0.65,
-                      pan_soft_cap=26.0, max_disp=110.0):
+    def _build_module(self, h, w, n_steps, gate_lo=0.30, gate_hi=0.65):
         torch = self.torch
         nn = torch.nn
         F = torch.nn.functional
@@ -272,8 +275,6 @@ class _GpuPanStabLanczosWarper:
                 self.n_steps = int(n_steps)
                 self.gate_lo = float(gate_lo)
                 self.gate_hi = float(gate_hi)
-                self.pan_soft_cap = float(pan_soft_cap)
-                self.max_disp = float(max_disp)
                 self.y0 = int(h * 0.15)
                 self.y1 = max(self.y0 + 2, int(h * 0.55))
                 self.sh = max(16, h // 4)
@@ -299,7 +300,8 @@ class _GpuPanStabLanczosWarper:
                 w_l = torch.where(ad < 3.0, s1 * s3, torch.zeros_like(d))
                 return w_l / torch.clamp(w_l.sum(dim=-1, keepdim=True), min=1e-6)
 
-            def forward(self, img_u8, flow_hw2, rel_mult_t, pan_mult_t, pan_override_xy, use_override_t):
+            def forward(self, img_u8, flow_hw2, rel_mult_t, pan_mult_t, pan_override_xy, use_override_t,
+                        pan_cap_t, max_disp_t):
                 hh, ww = self.h, self.w
                 fx_raw = flow_hw2[..., 0]
                 fy_raw = flow_hw2[..., 1]
@@ -333,7 +335,7 @@ class _GpuPanStabLanczosWarper:
                 raw_pan_dx = pan_x * pan_mult_t
                 raw_pan_dy = pan_y * pan_mult_t
                 raw_pan_mag = torch.sqrt(raw_pan_dx * raw_pan_dx + raw_pan_dy * raw_pan_dy + 1e-8)
-                capped_pan = self.pan_soft_cap * torch.tanh(raw_pan_mag / self.pan_soft_cap)
+                capped_pan = pan_cap_t * torch.tanh(raw_pan_mag / pan_cap_t)
                 pan_ratio = capped_pan / raw_pan_mag
                 eff_pan_dx = raw_pan_dx * pan_ratio
                 eff_pan_dy = raw_pan_dy * pan_ratio
@@ -366,7 +368,8 @@ class _GpuPanStabLanczosWarper:
                 dx = px - self.gx
                 dy = py - self.gy
                 dmag = torch.sqrt(dx * dx + dy * dy + 1e-8)
-                cap_sc = torch.clamp(self.max_disp / dmag, max=1.0)
+                cap_hit = (dmag > max_disp_t).float().mean()
+                cap_sc = torch.clamp(max_disp_t / dmag, max=1.0)
                 dx = dx * cap_sc
                 dy = dy * cap_sc
                 map_x = self.gx + dx
@@ -398,7 +401,7 @@ class _GpuPanStabLanczosWarper:
 
                 warped = torch.where((dmag < 0.25).unsqueeze(-1), img_orig, acc)
                 out_u8 = warped.clamp(0.0, 255.0).to(torch.uint8).contiguous()
-                stats = torch.stack([oob.mean(), disocc.mean(), pan_x_meas, pan_y_meas])
+                stats = torch.stack([oob.mean(), disocc.mean(), pan_x_meas, pan_y_meas, cap_hit])
                 return out_u8, stats
 
         return _PanStabLanczosMod().to(device).eval()
@@ -409,48 +412,53 @@ class _GpuPanStabLanczosWarper:
         torch = self.torch
         h, w = current.shape[:2]
         if horizon_ms <= 0:
-            return current.copy(), {'confidence': 1.0, 'oobPercent': 0.0, 'disocclusionPercent': 0.0, 'pan': (0.0, 0.0)}
+            return current.copy(), {'confidence': 1.0, 'oobPercent': 0.0, 'disocclusionPercent': 0.0,
+                                    'cappedFraction': 0.0, 'cappedPercent': 0.0, 'pan': (0.0, 0.0)}
         if motion_scale is None:
             motion_scale = horizon_motion_scale(horizon_ms)
         time_ratio = float(horizon_ms) / 1000.0 / float(interval)
         rel_mult = float(time_ratio * motion_scale)
         pan_mult = float(time_ratio * _pan_motion_scale(horizon_ms, pan_damp_k))
         n_steps = max(1, min(4, int(math.ceil(horizon_ms / 220.0))))
-        cap_val = float(max_displacement if max_displacement is not None else max(w, h))
-        pan_cap = float(pan_soft_cap if pan_soft_cap is not None else max(w, h))
+        cap_val = float(max_displacement if max_displacement is not None else max(w, h) * 4.0)
+        pan_cap = float(pan_soft_cap if pan_soft_cap is not None else max(w, h) * 4.0)
 
         with self._lock:
-            key = (h, w, n_steps, round(pan_cap, 1), round(cap_val, 1))
+            key = (h, w, n_steps)
             entry = self._graphs.get(key)
             if entry is None:
                 if len(self._graphs) >= 6:
                     self._graphs.clear()
-                mod = self._build_module(h, w, n_steps=n_steps, pan_soft_cap=pan_cap, max_disp=cap_val)
+                mod = self._build_module(h, w, n_steps=n_steps)
                 s_img = torch.zeros((h, w, 3), device=self.device, dtype=torch.uint8)
                 s_flow = torch.zeros((h, w, 2), device=self.device, dtype=torch.float32)
                 s_rel = torch.tensor([rel_mult], device=self.device, dtype=torch.float32)
                 s_pan = torch.tensor([pan_mult], device=self.device, dtype=torch.float32)
                 s_ovr = torch.zeros(2, device=self.device, dtype=torch.float32)
                 s_use = torch.zeros(1, device=self.device, dtype=torch.float32)
+                s_pcap = torch.tensor([pan_cap], device=self.device, dtype=torch.float32)
+                s_mdisp = torch.tensor([cap_val], device=self.device, dtype=torch.float32)
                 stream = torch.cuda.Stream(device=self.device)
                 stream.wait_stream(torch.cuda.current_stream(device=self.device))
                 with torch.cuda.stream(stream), torch.inference_mode():
                     for _ in range(3):
-                        mod(s_img, s_flow, s_rel, s_pan, s_ovr, s_use)
+                        mod(s_img, s_flow, s_rel, s_pan, s_ovr, s_use, s_pcap, s_mdisp)
                 torch.cuda.current_stream(device=self.device).wait_stream(stream)
                 graph = torch.cuda.CUDAGraph()
                 with torch.cuda.graph(graph, stream=stream), torch.inference_mode():
-                    out_u8, out_stats = mod(s_img, s_flow, s_rel, s_pan, s_ovr, s_use)
+                    out_u8, out_stats = mod(s_img, s_flow, s_rel, s_pan, s_ovr, s_use, s_pcap, s_mdisp)
                 torch.cuda.synchronize(self.device)
-                entry = (graph, mod, s_img, s_flow, s_rel, s_pan, s_ovr, s_use, out_u8, out_stats)
+                entry = (graph, mod, s_img, s_flow, s_rel, s_pan, s_ovr, s_use, s_pcap, s_mdisp, out_u8, out_stats)
                 self._graphs[key] = entry
                 log.info('GpuPanStabLanczosWarper captured CUDA Graph for shape=%dx%d steps=%d', w, h, n_steps)
 
-            graph, _, s_img, s_flow, s_rel, s_pan, s_ovr, s_use, out_u8, out_stats = entry
+            graph, _, s_img, s_flow, s_rel, s_pan, s_ovr, s_use, s_pcap, s_mdisp, out_u8, out_stats = entry
             s_img.copy_(torch.from_numpy(np.ascontiguousarray(current)), non_blocking=True)
             s_flow.copy_(torch.from_numpy(np.ascontiguousarray(flow_f32)), non_blocking=True)
             s_rel.fill_(rel_mult)
             s_pan.fill_(pan_mult)
+            s_pcap.fill_(pan_cap)
+            s_mdisp.fill_(cap_val)
             if pan_override_px is not None:
                 s_ovr[0] = float(pan_override_px[0])
                 s_ovr[1] = float(pan_override_px[1])
@@ -459,13 +467,16 @@ class _GpuPanStabLanczosWarper:
                 s_use.fill_(0.0)
             graph.replay()
             warped = out_u8.cpu().numpy()
-            oob_frac, disocc_frac, px_m, py_m = out_stats.cpu().tolist()
+            oob_frac, disocc_frac, px_m, py_m, cap_hit = out_stats.cpu().tolist()
 
+        capped_frac = float(cap_hit) if max_displacement is not None else 0.0
         conf = max(0.0, min(1.0, 1.0 - 1.8 * oob_frac - 0.8 * disocc_frac))
         return warped, {
             'confidence': round(conf, 3),
             'oobPercent': round(oob_frac * 100.0, 1),
             'disocclusionPercent': round(disocc_frac * 100.0, 1),
+            'cappedFraction': capped_frac,
+            'cappedPercent': round(capped_frac * 100.0, 2),
             'pan': (px_m, py_m),
         }
 
@@ -819,6 +830,26 @@ class PredictionView:
             flow[..., 0] *= np.float32(width / size[0])
             flow[..., 1] *= np.float32(height / size[1])
         return validate_flow_array(flow, (height, width))
+
+    def warp_with_flow(self, current, flow, interval, horizon_ms, motion_scale=None,
+                       max_displacement=110.0, pan_damp_k=2.8, pan_soft_cap=26.0):
+        """Warp using the active PanStab-Lanczos warper with explicit damping/cap parameters."""
+        if self._gpu_warper is not None:
+            predicted, info = self._gpu_warper.warp(
+                current, flow, interval, horizon_ms,
+                motion_scale=motion_scale, max_displacement=max_displacement,
+                pan_damp_k=pan_damp_k, pan_soft_cap=pan_soft_cap,
+            )
+            info['warpMode'] = 'panstab-lanczos3-gpu'
+        else:
+            predicted, info = warp_flow_cpu_rk2(
+                current, flow, interval, horizon_ms,
+                motion_scale=motion_scale, max_displacement=max_displacement,
+                pan_damp_k=pan_damp_k, pan_soft_cap=pan_soft_cap,
+            )
+            info['warpMode'] = 'panstab-lanczos4-cpu'
+        self.last_info = info
+        return predicted, float(info.get('cappedFraction', 0.0))
 
     def _warp(self, current, flow, interval, horizon_ms, observation_timestamp=None):
         if self.warp_mode == 'legacy':
