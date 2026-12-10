@@ -87,7 +87,7 @@ Every incoming CARLA RGB frame ($640\times 360$, 30~Hz) is stored in a bounded, 
 
 \subsection{RAFT-Small Optical Flow and Pan-Stabilized RK2 + Lanczos-3 Warping}
 
-\texttt{RaftFlow} (\texttt{prediction.py}) downsamples $(I_d, I_p)$ to $480\times 270$ with anti-aliased \texttt{cv2.INTER\_AREA}, pads to multiples of 8, and executes vendored \texttt{RAFT-Small} ($K = 6$ iterations, 990,162 parameters) to estimate backward optical flow $F_{\text{bw}} : I_d \rightarrow I_p$. As shown in Figure~\ref{fig:raft_amp}, encoders and GRU update blocks run under CUDA FP16 AMP autocast while the 4D correlation volume, coordinate updates, and upsampling remain in FP32, guarded by a 3-strike automatic FP32 circuit breaker.
+\texttt{RaftFlow} (\texttt{prediction.py}) downsamples $(I_d, I_p)$ to $480\times 270$ with anti-aliased \texttt{cv2.INTER\_AREA}, pads to multiples of 8, and executes vendored \texttt{RAFT-Small} ($K = 10$ active default refinement iterations validated via the $K \in \{4\text{--}20\}$ convergence ablation, upgraded from the initial $K = 6$ baseline; 990,162 parameters) to estimate backward optical flow $F_{\text{bw}} : I_d \rightarrow I_p$. As shown in Figure~\ref{fig:raft_amp}, encoders and GRU update blocks run under CUDA FP16 AMP autocast while the 4D correlation volume, coordinate updates, and upsampling remain in FP32, guarded by a 3-strike automatic FP32 circuit breaker.
 
 \begin{figure}[H]
 \centering
@@ -101,11 +101,11 @@ To eliminate static drift, road-curve kinking, blur, and transient steering came
 \begin{enumerate}
   \item \textbf{Smoothstep Static Noise Gate:} Suppresses sub-pixel flow below $0.30$~px to exact zero and ramps smoothly to exact $1.0$ above $0.65$~px, eliminating parked-scene drift without biasing real motion.
   \item \textbf{Quarter-Resolution Spatial Consensus:} Damps isolated repetitive-texture flow spikes deviating $>3.0$~px from a $5\times 5$ local neighborhood consensus.
-  \item \textbf{Global Pan/Tilt vs. 3D Parallax Decomposition:} Extracts global rigid camera pan $(p_x, p_y)$ as the median flow across the distant upper-central band ($y \in [0.15H, 0.55H]$). During live streaming, only these two pan-velocity scalars are smoothed with a causal exponential moving average ($\tau = 0.10$~s). Global pan uses stronger horizon damping and a smooth hyperbolic-tangent cap ($C_{\text{pan}} = 26$~px), while 3D radial expansion and moving-object parallax use calibrated motion damping:
+  \item \textbf{Global Pan/Tilt vs. 3D Parallax Decomposition:} Extracts global rigid camera pan $(p_x, p_y)$ as the median flow across the distant upper-central band ($y \in [0.15H, 0.55H]$). During live streaming, only these two pan-velocity scalars are smoothed with a causal exponential moving average ($\tau = 0.10$~s). Global pan uses stronger horizon damping and a smooth hyperbolic-tangent cap ($C_{\text{pan}} = 26$~px), while 3D radial expansion and moving-object parallax use empirically calibrated damping (active high-FPS default $s = 0.5$, replacing the earlier adaptive curve $\gamma_{\text{rel}}(h) = 1/(1 + 0.85h)$):
   \begin{equation}
-  \gamma_{\text{rel}}(h) = \frac{1}{1 + 0.85\,h}, \qquad \gamma_{\text{pan}}(h) = \frac{1}{1 + 2.8\,h}, \qquad \Delta p_{\text{eff}} = C_{\text{pan}} \tanh\!\left(\frac{\|\Delta p_{\text{raw}}\|}{C_{\text{pan}}}\right)\frac{\Delta p_{\text{raw}}}{\|\Delta p_{\text{raw}}\|}.
+  \gamma_{\text{pan}}(h) = \frac{1}{1 + 2.8\,h}, \qquad \Delta p_{\text{eff}} = C_{\text{pan}} \tanh\!\left(\frac{\|\Delta p_{\text{raw}}\|}{C_{\text{pan}}}\right)\frac{\Delta p_{\text{raw}}}{\|\Delta p_{\text{raw}}\|}.
   \end{equation}
-  \item \textbf{Multi-Step Semi-Lagrangian RK2 Advection:} Integrates curved motion streamlines over $N = \operatorname{clip}(\lceil h_{\text{ms}}/220 \rceil, 1, 4)$ midpoint Runge--Kutta steps, capped radially at $110$~px.
+  \item \textbf{Multi-Step Semi-Lagrangian RK2 Advection:} Integrates curved motion streamlines over $N = \operatorname{clip}(\lceil h_{\text{ms}}/220 \rceil, 1, 4)$ midpoint Runge--Kutta steps, capped radially at $L = 160$~px (active high-FPS default, increased from $110$~px to eliminate foreground motion clipping while guarding against runaway outlier warps).
   \item \textbf{Jacobian Disocclusion and Confidence Scoring:} Computes out-of-FOV fraction $f_{\text{oob}}$ and Jacobian-determinant disocclusion fraction $f_{\text{disocc}}$ ($\det J < 0.2$ or $\det J > 3.5$), publishing an honest real-time confidence estimate $c = \operatorname{clip}(1 - 1.8\,f_{\text{oob}} - 0.8\,f_{\text{disocc}},\, 0,\, 1)$.
   \item \textbf{Single-Pass 2D Lanczos-3 Pull Warp:} Resamples crisp delayed pixels once using a $6\times 6$ windowed-sinc kernel while preserving sub-quarter-pixel regions ($\|\Delta x\| < 0.25$~px) bit-for-bit.
 \end{enumerate}
@@ -126,3 +126,32 @@ Driving authority transitions exclusively among five explicit states (\texttt{ST
 \end{figure}
 
 During \texttt{AUTONOMOUS} route following (300~m paths planned by \texttt{RoutePlanner} and executed via CARLA Traffic Manager), \texttt{TakeoverPolicy} (\texttt{takeover.py}) evaluates seven priority-ordered, debounced triggers---collision sensor, safety-sensor fault, severe precipitation threshold ($\ge 80\%$), scripted hazard proximity ($\le 12$~m), route deviation ($>5$~m for 2~s), persistent obstacle blockage (2~s outside red lights), and route stall ($<1$~km/h for 12~s)---recording explicit trigger provenance (\texttt{sensor}, \texttt{scripted}, \texttt{simulator-state}, or \texttt{operator}). Any trigger immediately disables autopilot, latches full braking, and alerts the cockpit via visual banners and Web Audio cues. All events, SHA-256 checkpoint/source digests, and raw unannotated BGR evaluation triplets ($\le 2$ sets/s) are logged asynchronously by \texttt{TrialRecorder} (\texttt{recording.py}) using bounded non-blocking queues (\texttt{events=2048}, \texttt{samples=4}).
+
+\subsection{Offline Causal Benchmark Evaluation Protocol}
+
+To evaluate predictive-display accuracy reproducibly and without temporal data leakage, \textit{GhostDriver} implements a dedicated five-stage offline evaluation pipeline (\texttt{evaluate\_trials.py} and \texttt{benchmark\_prediction.py}) illustrated in Figure~\ref{fig:eval_protocol}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.52\textheight,keepaspectratio]{figures/eval_protocol_pipeline.png}
+\caption{End-to-end offline benchmark evaluation protocol enforcing zero-leakage causal alignment, ABCCBA counterbalanced trial capture, shared-flow replay, and identical-reference FP64 paired scoring.}
+\label{fig:eval_protocol}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{Counterbalanced Live Capture:} Six 60-second drives are recorded in CARLA~0.9.16 (\texttt{Town10HD\_Opt}, $640\times 360$, 30~vehicles, 5~bicycles, 20~pedestrians) using an \textbf{ABCCBA} delay order ($200 \rightarrow 500 \rightarrow 800 \rightarrow 800 \rightarrow 500 \rightarrow 200$~ms) across both \texttt{straight} (Repeat~1) and \texttt{right}-turning (Repeat~2) routes to neutralize simulator drift and ordering bias. \texttt{TrialRecorder} stores raw unannotated \texttt{uint8} BGR triplets (\texttt{previous} $I_p$, \texttt{delayed} $I_d$, \texttt{reference} $I_r$) plus an exact \texttt{alignment} JSON payload inside \texttt{frames-*.npz} bundles \emph{strictly before} HUD bars or detection boxes are drawn.
+  \item \textbf{Strict Causal Alignment Audit (\texttt{validate\_alignment}):} Prior to scoring, every sample must satisfy six invariants: finite simulator timestamps; valid delay $D \in \{0, 100, 200, 500, 800\}$~ms; causal cutoff $t_d \le t_r - D/1000 + 10^{-8}$; exact horizon consistency $|(t_r - t_d)\cdot 1000 - h| \le 10^{-5}$~ms; strictly earlier causal history ($t_p < t_d$ matching \texttt{intervalMs} within $10^{-5}$~ms); and strictly ordered frame identifiers ($\text{frame}_p < \text{frame}_d \le \text{frame}_r$).
+  \item \textbf{Shared-Flow Replay:} \texttt{benchmark\_prediction.py} computes backward optical flow $F_{\text{bw}}(I_d \rightarrow I_p)$ once per sample using \texttt{RAFT-Small} ($K=10$, $480\times 270$, FP16 AMP) without ever exposing $I_r$ to the model, then generates the predicted future frame $\hat{I}_r$ via \texttt{PanStab} ($s=0.5$, $L=160$~px).
+  \item \textbf{Identical-Reference Paired FP64 Scoring:} Both the unchanged delayed baseline $I_d$ and the predicted frame $\hat{I}_r$ are scored in \texttt{float64} precision against the exact same held-out future reference $I_r$ (with GPU-accelerated scoring verified to match CPU OpenCV \texttt{comparison.image\_metrics} to $0.00000$):
+  \begin{equation}
+  \text{MAE}(A, B) = \frac{1}{3HW}\sum_{x,y,c}\left|A_{x,y,c} - B_{x,y,c}\right|, \qquad
+  \text{SSIM}(A, B) = \overline{\frac{(2\mu_A\mu_B + C_1)(2\sigma_{AB} + C_2)}{(\mu_A^2 + \mu_B^2 + C_1)(\sigma_A^2 + \sigma_B^2 + C_2)}},
+  \end{equation}
+  where $\mu, \sigma^2, \sigma_{AB}$ are computed over local $11\times 11$ Gaussian windows ($\sigma = 1.5$, $C_1 = 6.5025$, $C_2 = 58.5225$).
+  \item \textbf{Win-Rate, Error-Reduction, and Sample-Pooled Aggregation:} Define per-sample error gain $\Delta\text{MAE}_i = \text{MAE}(I_{d,i}, I_{r,i}) - \text{MAE}(\hat{I}_{r,i}, I_{r,i})$. A sample counts as a \emph{win} strictly when $\Delta\text{MAE}_i > 10^{-9}$; exact ties ($|\Delta\text{MAE}_i| \le 10^{-9}$) remain in the denominator $N$ but do not count as wins:
+  \begin{equation}
+  \text{Prediction Win Rate (\%)} = 100 \times \frac{\sum_{i=1}^{N} \mathbb{I}(\Delta\text{MAE}_i > 10^{-9})}{N}, \qquad
+  \text{MAE Reduction (\%)} = 100 \times \frac{\overline{\text{MAE}}_{\text{base}} - \overline{\text{MAE}}_{\text{pred}}}{\overline{\text{MAE}}_{\text{base}}}.
+  \end{equation}
+  Group ($200, 500, 800$~ms) and overall summaries pool individual valid samples directly rather than taking unweighted averages of per-trial means, and explicitly distinguish configured delay ($D$), actual measured horizon ($h = t_r - t_d$), causal flow interval ($\Delta t = t_d - t_p$), and GPU compute latency.
+\end{enumerate}

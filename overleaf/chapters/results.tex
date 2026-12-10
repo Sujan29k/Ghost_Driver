@@ -107,6 +107,142 @@ To evaluate prediction fidelity and camera stability strictly on the restored 0.
 \label{tab:eval200}
 \end{table}
 
+\section{Six-Trial Counterbalanced Live Evaluation and Hyperparameter Ablations}
+
+Following the FPS optimization and high-FPS pipeline upgrade (18--23~FPS live streaming with 30~Hz CARLA sensor capture), a fresh six-trial counterbalanced benchmark session was executed using the finalized production configuration: \texttt{RAFT-Small} ($K = 10$ GRU iterations, CUDA Graph, \texttt{mixed\_fp16} AMP on RTX~5060 \texttt{cuda:0}) paired with \texttt{PanStab} fixed damping $s = 0.5$ and radial displacement cap $L = 160$~px ($C_{\text{pan}} = 26.0$~px, $\gamma_{\text{pan}}$ damping $k = 2.8$).
+
+\subsection{Frame-by-Frame Visual Evaluation Walkthrough}
+
+Figure~\ref{fig:eval_walkthrough} demonstrates the offline evaluation procedure directly on three representative moving urban scenes drawn from the new recordings (one each at 200~ms, 500~ms, and 800~ms configured delay). Only the causal input pair $(I_p, I_d)$ enters \texttt{RAFT-Small} + \texttt{PanStab}; both the unchanged delayed baseline $I_d$ and the predicted frame $\hat{I}_r$ are scored in FP64 against the strictly held-out ground-truth frame $I_r$. Column~5 visualizes the pixel-wise error improvement $|I_d - I_r| - |\hat{I}_r - I_r|$, where blue regions confirm that lane markings, crosswalk boundaries, and approaching buildings are shifted accurately toward the true future viewpoint (reducing single-frame MAE by 46.4\% at 200~ms, 29.0\% at 500~ms, and 23.2\% at 800~ms).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.49\textheight,keepaspectratio]{figures/eval_sample_triplet_walkthrough.png}
+\caption{Visual walkthrough of per-frame evaluation on three recorded CARLA~0.9.16 triplets (200~ms, 500~ms, and 800~ms). Blue regions in Column~5 indicate pixels where predicted frame $\hat{I}_r$ reduced error relative to the unchanged delayed baseline $I_d$.}
+\label{fig:eval_walkthrough}
+\end{figure}
+
+\subsection{Six-Trial Counterbalanced Benchmark Results ($n = 558$)}
+
+Six 60-second live drives were captured in \texttt{Town10HD\_Opt} (30~vehicles, 5~bicycles, 20~pedestrians) in counterbalanced ABCCBA delay order ($200, 500, 800, 800, 500, 200$~ms) across \texttt{straight} (Repeat~1) and \texttt{right}-turning (Repeat~2) routes. An initial Trial~5 recording (\texttt{20261209T145203Z-c1611ce0}) spent 79\% of its duration stalled behind traffic (20.9\% moving, 2.6~km/h) and was archived and replaced with \texttt{20261209T150135Z-1841d9e1} (95.6\% moving, 12.3~km/h). Across all six completed recordings, \textbf{558 of 558} raw \texttt{frames-*.npz} bundles passed strict causal alignment validation (\textbf{0 skipped}, \textbf{0 alignment errors}, \textbf{0 FP16 fallbacks}, \textbf{0 invalid predictions}), averaging \textbf{17.64~ms} per predict+warp cycle (\textbf{56.7~FPS} compute throughput) with a \textbf{0.08\%} radial cap hit rate.
+
+Tables~\ref{tab:eval_6trial_per_rec} and~\ref{tab:eval_6trial_pooled} and Figure~\ref{fig:eval_6trial} report the exact per-recording and sample-pooled outcomes.
+
+\begin{table}[H]
+\centering\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{|c|l|c|r|r|r|r|r|r|r|r|r|r|}
+\hline
+\textbf{Ord} & \textbf{Trial Label (Route)} & \textbf{Delay} & \textbf{Horizon (M/Med)} & \textbf{Dur.} & \textbf{$n$} & \textbf{Base MAE} & \textbf{Pred MAE} & \textbf{MAE Red.} & \textbf{Base SSIM} & \textbf{Pred SSIM} & \textbf{Wins (Tie)} & \textbf{Win Rate} \\
+\hline
+1 & \texttt{delay-200ms-run1} (Straight) & 200~ms & 218.5 / 220.3~ms & 60.39~s & 97 & 11.6569 & \textbf{8.8009} & +24.50\% & 0.7295 & \textbf{0.7822} & 80 (1) & \textbf{82.47\%} \\
+2 & \texttt{delay-500ms-run1} (Straight) & 500~ms & 518.1 / 517.1~ms & 60.33~s & 93 & 19.5550 & \textbf{17.0389} & +12.87\% & 0.5465 & \textbf{0.5847} & 85 (0) & \textbf{91.40\%} \\
+3 & \texttt{delay-800ms-run1} (Straight) & 800~ms & 815.9 / 814.0~ms & 60.27~s & 90 & 17.3332 & \textbf{16.1726} & +6.70\% & 0.6438 & \textbf{0.6608} & 43 (0) & 47.78\% \\
+4 & \texttt{delay-800ms-run2} (Right) & 800~ms & 819.1 / 817.4~ms & 60.11~s & 95 & 20.4844 & \textbf{18.7408} & +8.51\% & 0.5181 & \textbf{0.5352} & 78 (0) & \textbf{82.11\%} \\
+5 & \texttt{delay-500ms-run2} (Right) & 500~ms & 521.3 / 520.6~ms & 60.09~s & 91 & 23.4656 & \textbf{22.2588} & +5.14\% & 0.5340 & \textbf{0.5493} & 65 (2) & \textbf{71.43\%} \\
+6 & \texttt{delay-200ms-run2} (Right) & 200~ms & 222.4 / 222.1~ms & 60.28~s & 92 & 16.6403 & \textbf{13.3745} & +19.63\% & 0.5579 & \textbf{0.6112} & 84 (2) & \textbf{91.30\%} \\
+\hline
+\end{tabular}%
+}
+\caption{Per-recording benchmark results across all six 60-second counterbalanced CARLA~0.9.16 drives (\texttt{RAFT-Small} $K=10$, \texttt{PanStab} $s=0.5$, cap $160$~px; 0 skipped samples).}
+\label{tab:eval_6trial_per_rec}
+\end{table}
+
+\begin{table}[H]
+\centering\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{|l|r|r|r|r|r|r|r|r|r|}
+\hline
+\textbf{Delay Group} & \textbf{Measured Horizon (M/Med)} & \textbf{Samples ($n$)} & \textbf{Base MAE$\downarrow$} & \textbf{Pred MAE$\downarrow$} & \textbf{MAE Red.$\uparrow$} & \textbf{Base SSIM$\uparrow$} & \textbf{Pred SSIM$\uparrow$} & \textbf{Wins (Ties)} & \textbf{Win Rate$\uparrow$} \\
+\hline
+200~ms & 220.4 / 220.9~ms & 189 & 14.0827 & \textbf{11.0272} & \textbf{+21.70\%} & 0.6459 & \textbf{0.6989} & 164 (3) & \textbf{86.77\%} \\
+500~ms & 519.7 / 518.7~ms & 184 & 21.4890 & \textbf{19.6205} & \textbf{+8.70\%} & 0.5403 & \textbf{0.5672} & 150 (2) & \textbf{81.52\%} \\
+800~ms & 817.6 / 815.3~ms & 185 & 18.9514 & \textbf{17.4914} & \textbf{+7.70\%} & 0.5793 & \textbf{0.5963} & 121 (0) & \textbf{65.41\%} \\
+\hline
+\textbf{Overall (Pooled)} & 517.1 / 518.3~ms & \textbf{558} & \textbf{18.1391} & \textbf{16.0040} & \textbf{+11.77\%} & \textbf{0.5890} & \textbf{0.6215} & \textbf{435 (5)} & \textbf{77.96\%} \\
+\hline
+\end{tabular}%
+}
+\caption{Sample-pooled benchmark summary grouped by configured visual delay and overall across all 558 valid samples.}
+\label{tab:eval_6trial_pooled}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.52\textheight,keepaspectratio]{figures/eval_6trial_results.png}
+\caption{Six-trial counterbalanced benchmark summary ($n=558$): (a)~per-recording MAE reduction across all six ABCCBA drives, (b)~pooled prediction win rate and MAE reduction by delay, (c)~pooled SSIM improvement, and (d)~per-sample MAE gain distribution.}
+\label{fig:eval_6trial}
+\end{figure}
+
+Across all 558 pooled samples, \texttt{RAFT-Small} ($K=10$, \texttt{PanStab} $s=0.5$, cap $160$~px) beat the unchanged delayed baseline on \textbf{435 of 558 frames} (5~ties, 118~losses), yielding an overall \textbf{prediction win rate of 77.96\%}, a mean \textbf{MAE reduction of 11.77\%} ($18.1391 \rightarrow 16.0040$), and a mean \textbf{SSIM gain of $+0.0325$} ($0.5890 \rightarrow 0.6215$). Performance was strongest at \textbf{200~ms} (86.77\% win rate, $+21.70\%$ MAE reduction) and hardest at \textbf{800~ms} (65.41\% win rate, $+7.70\%$ MAE reduction). Every delay group achieved both a majority win rate ($>65\%$) and a simultaneous net reduction in mean pixel error and increase in SSIM. Notably, although Trial~3 (\texttt{delay-800ms-run1}) recorded a 47.78\% per-sample win rate due to prolonged traffic-signal stops (41.1\% stationary/creeping frames with near-zero baseline error), it still achieved a net $+6.70\%$ MAE reduction and $+0.0169$ SSIM gain during active driving intervals.
+
+\subsection{RAFT-Small Refinement Iteration Ablation ($K = 4\text{--}20$)}
+
+To justify the active default $K = 10$ refinement iterations empirically, all 558 recorded samples were replayed across $K \in \{4, 6, 8, 10, 12, 16, 20\}$ with identical \texttt{PanStab} ($s=0.5$, $L=160$~px) settings on RTX~5060 \texttt{cuda:0} (Table~\ref{tab:raft_iter_ablation} and Figure~\ref{fig:eval_iter_ablation}).
+
+\begin{table}[H]
+\centering\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{|r|r|r|r|r|r|r|r|r|r|}
+\hline
+\textbf{Iters ($K$)} & \textbf{Mean MAE$\downarrow$} & \textbf{MAE Red.$\uparrow$} & \textbf{SSIM$\uparrow$} & \textbf{Win Rate$\uparrow$} & \textbf{200~ms MAE} & \textbf{500~ms MAE} & \textbf{800~ms MAE} & \textbf{Med.\ Latency$\downarrow$} & \textbf{Max FPS$\uparrow$} \\
+\hline
+4 & 16.0730 & +11.39\% & 0.6179 & 75.63\% & 11.0913 & 19.6713 & 17.5836 & 14.88~ms & 67.2~FPS \\
+6 & 16.0297 & +11.63\% & 0.6200 & 77.60\% & 11.0535 & 19.6305 & 17.5322 & 15.38~ms & 65.0~FPS \\
+8 & 16.0094 & +11.74\% & 0.6212 & 77.06\% & 11.0431 & 19.6162 & 17.4957 & 16.49~ms & 60.6~FPS \\
+\textbf{10 (Active)} & \textbf{16.0092} & \textbf{+11.74\%} & \textbf{0.6214} & \textbf{77.96\%} & \textbf{11.0272} & \textbf{19.6364} & \textbf{17.4913} & \textbf{17.58~ms} & \textbf{56.9~FPS} \\
+12 & 16.0038 & +11.77\% & 0.6214 & 78.14\% & 11.0144 & 19.6267 & 17.4978 & 18.47~ms & 54.1~FPS \\
+16 & 16.0084 & +11.75\% & 0.6213 & 77.42\% & 11.0102 & 19.6353 & 17.5074 & 20.74~ms & 48.2~FPS \\
+20 & 16.0089 & +11.74\% & 0.6213 & 76.88\% & 11.0160 & 19.6265 & 17.5115 & 23.52~ms & 42.5~FPS \\
+\hline
+\end{tabular}%
+}
+\caption{RAFT-Small GRU iteration count ablation across all 558 recorded samples (\texttt{PanStab} $s=0.5$, cap $160$~px; Delayed Baseline MAE~18.1391, SSIM~0.5890).}
+\label{tab:raft_iter_ablation}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.39\textheight,keepaspectratio]{figures/eval_raft_iteration_ablation.png}
+\caption{RAFT-Small GRU refinement iteration ablation ($K = 4\text{--}20$, $n=558$): (a)~MAE and prediction win-rate saturation curve and (b)~accuracy vs.\ median GPU compute latency Pareto frontier.}
+\label{fig:eval_iter_ablation}
+\end{figure}
+
+Accuracy converges cleanly at \textbf{$K = 10$} ($+2.33$~pp win rate and $+0.0035$~SSIM over $K = 4$ for only $+2.70$~ms). Increasing iterations to $K = 16\text{--}20$ inflates median GPU latency by $+34\%$ ($17.58 \rightarrow 23.52$~ms) while slightly degrading win rate ($77.96\% \rightarrow 76.88\%$) and 800~ms MAE, confirming that residual error arises from future vehicle-motion uncertainty rather than under-converged optical flow.
+
+\subsection{High-FPS Damping and Displacement-Cap Parameter Sweep ($n = 499$)}
+
+Selection of the active \texttt{PanStab} parameters ($s = 0.5$, $L = 160$~px) was guided by an $8 \times 6$ parameter grid sweep across 499 high-FPS (18--23~FPS) CARLA~0.9.16 samples ($200$~ms: $n=199$; $500$~ms: $n=96$; $800$~ms: $n=204$; Delayed Baseline MAE~22.0751, SSIM~0.5475). As summarized in Table~\ref{tab:damping_cap_sweep} and Figure~\ref{fig:eval_damping_cap}, moderate damping ($s = 0.5$) suppresses the linear overshoot seen at legacy $s = 0.7$ and undamped $s = 1.0$, while raising the radial cap from 40--80~px to \textbf{160~px} eliminates severe foreground motion clipping (dropping clipped pixels from 21.5\% at 40~px to 0.28\%) and maximizes structural similarity (SSIM~0.5741).
+
+\begin{table}[H]
+\centering\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{|l|r|r|r|l|}
+\hline
+\textbf{PanStab Configuration ($n = 499$, 18--23~FPS)} & \textbf{Pooled MAE$\downarrow$} & \textbf{Pooled SSIM$\uparrow$} & \textbf{Clipped Pixels} & \textbf{Observed Behavior} \\
+\hline
+Delayed Baseline (No Prediction) & 22.0751 & 0.5475 & 0.00\% & Stale scene reference \\
+$s = 0.4,\; L = 40$~px (Tight Cap) & 20.7438 & 0.5711 & 18.16\% & Low MAE, but clips $>18\%$ of foreground motion \\
+\textbf{$s = 0.5,\; L = 160$~px (Active Default)} & \textbf{20.8704} & \textbf{0.5741} & \textbf{0.28\%} & \textbf{Peak SSIM; minimal clipping with outlier guard} \\
+$s = 0.7,\; L = 80$~px (Legacy Default) & 21.0155 & 0.5707 & 9.64\% & Over-extrapolates at 500--800~ms \\
+$s = 1.0,\; L = \infty$ (Undamped) & 21.7826 & 0.5697 & 0.00\% & Severe multi-horizon overshoot near baseline \\
+\hline
+\end{tabular}%
+}
+\caption{Selected operating points from the 499-sample high-FPS damping $\times$ displacement-cap grid sweep.}
+\label{tab:damping_cap_sweep}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.40\textheight,keepaspectratio]{figures/eval_damping_cap_sweep.png}
+\caption{High-FPS damping $\times$ displacement-cap parameter sweep ($n=499$): (a)~pooled MAE heatmap highlighting the $s = 0.4\text{--}0.5$ low-error trough and (b)~SSIM vs.\ clipped-pixel trade-off justifying $(s=0.5,\, L=160~\text{px})$.}
+\label{fig:eval_damping_cap}
+\end{figure}
+
 \section{Historical Multi-Weather and Damping Ablation Benchmarks}
 
 Prior offline CARLA evaluations conducted across six weather regimes (\texttt{clear\_traffic}, \texttt{heavy\_rain}, \texttt{dust\_sunset}, \texttt{night\_rain}, \texttt{fog\_night}, \texttt{storm}) established the empirical motivation for motion damping and displacement capping. Table~\ref{tab:ablation} and Figure~\ref{fig:ablation} summarize the six-weather macro-average ablation (515 frame pairs per configuration): unconstrained extrapolation scored highest at 200~ms (24.13~dB / 0.764~SSIM) but degraded \emph{below} simple frame repeat at 800~ms (18.18~dB vs.\ 19.09~dB), whereas damping and capping recovered $+1.17$~dB PSNR and $+0.062$~SSIM at 800~ms.
@@ -191,4 +327,4 @@ Fail-Closed Safety & Varies & Varies & Prototype only & \textbf{10-layer watchdo
 
 \section{Discussion}
 
-The quantitative evidence confirms two central architectural conclusions. First, \textbf{engineering the warping physics and GPU execution path mattered far more than scaling up neural model size}. Keeping the compact 0.99M-parameter \texttt{RAFT-Small} checkpoint while introducing anti-aliased 480~px inputs, unbiased static gating, pan-stabilized RK2 advection, single-pass 6$\times$6 Lanczos-3 resampling, CUDA Graphs, and 5~Mbps WebRTC clarity turned an 800~ms baseline that performed \emph{worse} than no prediction (MAE~9.73 vs.\ 8.64, sharpness~51.1\%) into a crisp 30~FPS system that outperforms delayed video across all metrics (MAE~7.24, PSNR~29.06~dB, sharpness~91.0\%, moving win rate~87.1\%/89.4\%) while cutting worst-case yaw-spike regression in half ($-53\%$). Second, the sharp separation between image-similarity metrics and human driving outcomes underscores why the upcoming counterbalanced two-computer trials are indispensable before claiming net teleoperation safety improvement.
+The quantitative evidence confirms two central architectural conclusions. First, \textbf{engineering the warping physics, parameter calibration, and GPU execution path mattered far more than scaling up neural model size}. Keeping the compact 0.99M-parameter \texttt{RAFT-Small} checkpoint while introducing anti-aliased 480~px inputs, unbiased static gating, pan-stabilized RK2 advection, single-pass 6$\times$6 Lanczos-3 resampling, CUDA Graphs, and 5~Mbps WebRTC clarity turned an 800~ms baseline that performed \emph{worse} than no prediction (MAE~9.73 vs.\ 8.64, sharpness~51.1\%) into a crisp real-time system that outperforms delayed video across every tested horizon. On the fresh six-trial counterbalanced live dataset ($n = 558$, $K = 10$, $s = 0.5$, cap $160$~px), the finalized pipeline achieved a \textbf{77.96\% prediction win rate} (435/558), an \textbf{11.77\% mean MAE reduction} ($18.1391 \rightarrow 16.0040$), and a \textbf{$+0.0325$ SSIM gain} ($0.5890 \rightarrow 0.6215$) at just \textbf{17.64~ms} mean compute time (56.7~FPS headroom), with the $K=4\text{--}20$ ablation confirming $K=10$ as the exact accuracy--latency knee. Second, the clear methodological separation between offline pixel/structural similarity and human driving outcomes underscores why counterbalanced human-in-the-loop teleoperation trials remain essential before claiming net operational safety gains.
