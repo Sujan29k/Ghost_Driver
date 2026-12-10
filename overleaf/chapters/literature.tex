@@ -9,3 +9,19 @@ Neumeier et al. varied latency in a simulated remote-driving study and observed 
 Farneb\"ack estimates motion between two images from changes in local polynomial approximations of image intensity~\cite{farneback2003polynomial}. RAFT learns image features, compares candidate matches across both frames, then repeatedly refines a dense motion estimate~\cite{teed2020raft}. Teed and Deng reported an endpoint error of 2.855 pixels on the Sintel final benchmark for their published model. That measures the displacement error between observed frames. GhostDriver uses RAFT-Small to extrapolate beyond the last available frame, where newly uncovered surfaces may have no source pixels at all. Its relevant test is whether the extrapolation improves on simply displaying the last available image.
 
 Depth Anything V2 estimates scene depth from a single image~\cite{yang2024depthanythingv2}. Depth could help distinguish a nearby obstacle from a distant background moving differently under camera motion. It remains a possible extension. The implemented display uses image-space flow. Our research question is whether that simpler prediction preserves enough decision-relevant detail to improve driving under visual delay, at a computational cost compatible with continuous supervision.
+
+\section{Design alternatives and research gap}
+A predictive display can provide a geometric cue, such as an estimated path, or generate a whole image for the operator. Display-method studies motivate the first approach~\cite{chucholowski2016display}; image-based teleoperation research investigates how optical flow can inform future-frame prediction~\cite{moniruzzaman2023futureframe}. The distinction matters for evaluation. A path overlay can be useful even when much of the picture is old. A predicted image makes a more demanding visual claim: the reconstructed lane edge, vehicle and background all appear to occupy their estimated present locations.
+
+\begin{table}[htbp]\centering\small
+\caption{Research contributions and their use in GhostDriver.}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.24\linewidth}XX@{}}\toprule
+Research area & Contribution used & Question left for this project\\\midrule
+Simulator evaluation~\cite{dosovitskiy2017carla} & Configure traffic, camera and weather in one world. & Can two display methods be compared using the same target image?\\
+Teleoperation delay~\cite{neumeier2019teleoperation,kamtam2024latency} & Connect visual delay with task demands and identify distinct sources of latency. & Does an image improvement remain useful after processing and transport?\\
+Dense optical flow~\cite{farneback2003polynomial,teed2020raft} & Estimate motion for each visible image region across observed frames. & How far can that motion be extrapolated during an unseen interval?\\
+Structural quality~\cite{wang2004ssim} & Measure local structure in addition to pixel error. & Do the predicted lane markings and vehicle boundaries remain aligned?\\\bottomrule
+\end{tabularx}
+\end{table}
+
+Our comparison keeps the camera, input history and target observation common to both candidate views. A reconstruction can then be judged without relying on a visually appealing example. A separate operator experiment is necessary because a driver might prefer a stable delayed picture to a geometrically plausible estimate that occasionally displaces a nearby obstacle.

@@ -1,10 +1,12 @@
 \chapter*{Abstract}\addcontentsline{toc}{chapter}{Abstract}
-A remote driver steers using a view captured earlier. GhostDriver investigates whether extrapolating motion in that view can help the operator judge the simulated vehicle's current position. A CARLA workstation sends camera video to a browser and accepts authenticated driving commands. The experiment introduces a known visual delay, estimates motion from two available images, and compares the reconstructed view with a later image reserved for evaluation. In historical offline replay, limiting the extrapolated displacement improved reconstruction at the longest tested delay. The same intervention reduced accuracy at the shortest delay relative to unrestricted extrapolation. Local software tests exercise command ownership, braking and frame alignment. The remaining research question is whether the improvement in image similarity translates into better driving decisions once computation time, real network conditions and human response are included.
+A remote driver steers using a view captured earlier. GhostDriver investigates whether extrapolating motion in that view can help the operator judge the simulated vehicle's current position. A CARLA workstation sends camera video to a browser and accepts authenticated driving commands. The experiment introduces a known visual delay, estimates motion from two available images, and compares the reconstructed view with a later image reserved for evaluation. In six CARLA drives, RAFT-Small with ten refinements reduced mean absolute pixel error from 18.14 to 16.00. Prediction beat the delayed image on 435 of 558 samples (77.96\%) and improved all three image-quality metrics on 400 samples (71.68\%). A paired operator trial is needed to establish whether these visual gains improve driving decisions.
 \tableofcontents\listoffigures\listoftables
 \chapter*{Abbreviations}\addcontentsline{toc}{chapter}{Abbreviations}
 \begin{tabularx}{\linewidth}{lX}
 CARLA & Car Learning to Act\\
 GPU & Graphics processing unit\\
+MAE & Mean absolute error\\
+MSE & Mean squared error\\
 mAP & Mean average precision\\
 PSNR & Peak signal-to-noise ratio\\
 RAFT & Recurrent All-Pairs Field Transforms\\

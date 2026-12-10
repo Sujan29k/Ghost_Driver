@@ -8,6 +8,23 @@
 \begin{document}
 \hypersetup{pageanchor=false}
 \input{frontmatter/cover}
+% Body typography begins after the unchanged cover.
+\linespread{1.10}\selectfont
+\renewcommand{\arraystretch}{1.15}
+\setlength{\belowcaptionskip}{6pt}
+\renewcommand{\tabularxcolumn}[1]{>{\raggedright\arraybackslash}p{#1}}
+\raggedbottom
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt minus 1pt}
+\makeatletter
+\renewcommand{\@makechapterhead}[1]{%
+  {\parindent\z@\raggedright\normalfont\Large\bfseries
+   \ifnum\c@secnumdepth>\m@ne\thechapter.\quad\fi
+   #1\par\nobreak\vskip 16pt}}
+\renewcommand{\@makeschapterhead}[1]{%
+  {\parindent\z@\raggedright\normalfont\Large\bfseries
+   #1\par\nobreak\vskip 16pt}}
+\makeatother
 \pagenumbering{roman}
 \hypersetup{pageanchor=true}
 \input{frontmatter/preliminaries}
@@ -15,6 +32,8 @@
 \input{chapters/introduction}
 \input{chapters/literature}
 \input{chapters/methodology}
+\input{chapters/model}
+\input{chapters/control}
 \input{chapters/completed}
 \input{chapters/results}
 \input{chapters/remaining}

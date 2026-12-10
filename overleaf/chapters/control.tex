@@ -1,0 +1,48 @@
+\chapter{Driving Authority, Routes and Scenarios}
+\section{Who controls the vehicle?}
+The browser is an input device, the backend grants control authority, and the Python bridge writes commands to CARLA. During autonomous driving, a manual loop that repeatedly wrote zero throttle would interfere with Traffic Manager even if the operator never touched a key. The actuator loop therefore checks the acknowledged mode before applying a command.
+
+\begin{table}[htbp]\centering\small
+\caption{Driving states and the operator action associated with each.}
+\begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
+Mode & Vehicle behaviour & Operator interaction\\\midrule
+Stopped & Brakes applied. & Select manual control after fresh video arrives.\\
+Manual & Accepts sequenced steering, throttle and brake from the owner. & Shift at low speed or request supervised autonomy in forward gear.\\
+Autonomous & Traffic Manager follows the selected route while supervision remains fresh. & Monitor video, request manual control or stop.\\
+Takeover requested & Autopilot disengages and braking stays latched. & Inspect the recorded cause and acknowledge manual control.\\
+Emergency stop & A newer stop invalidates a pending driving command. & Explicitly resume when the session is ready.\\\bottomrule
+\end{tabularx}
+\end{table}
+
+Each operation receives a monotonically increasing command identifier. The sender records the current safety generation when the request enters its queue. Consider an operator who requests autonomy, then presses emergency stop while the route is being prepared. A late acknowledgement belongs to the earlier state and cannot release the brake. The same principle governs reconnection. Receiving frames again restores video readiness; starting to drive requires explicit authority.
+
+\section{Route construction and observation}
+The route generator expands a lane waypoint in roughly four-metre steps, targeting about 300 m of road. At each junction it compares the headings of candidate waypoints with the current lane. The signed difference in degrees is
+\begin{equation}
+ \delta\psi=((\psi_{\rm candidate}-\psi_{\rm current}+180)\bmod 360)-180.
+\end{equation}
+Wrapping the angle handles a lane that crosses the heading boundary. Straight preference selects a small absolute change. Left and right preferences rank the signed changes. A right-turn preference applies only where the map offers a choice; it does not produce identical steering on every run.
+
+The route observer searches around the previous waypoint index. Restricting the search prevents a nearby crossing road from causing an abrupt jump in estimated progress. Progress is cumulative distance along the accepted waypoints; deviation is the distance from the vehicle to the nearby route point. The dashboard reports speed from the velocity vector, $v_{\mathrm{km/h}}=3.6\sqrt{v_x^2+v_y^2+v_z^2}$, and reads the actual gear from the simulator. This allows the operator to distinguish a requested change of direction from the gear currently engaged.
+
+\section{Watchdogs and takeover policy}
+A manual-command watchdog applies braking after 750 ms without fresh control updates. Autonomous mode instead requires supervision associated with recent decoded video. Losing the camera while the control connection remains open illustrates why the vehicle must monitor both paths. The event log preserves the cause and source of a takeover so that an investigator can distinguish a sensor observation from information supplied by the scenario.
+
+\begin{table}[htbp]\centering\small
+\caption{Default takeover conditions, in evaluation order. A timed condition must remain true for its hold period.}
+\begin{tabularx}{\linewidth}{@{}lXl@{}}\toprule
+Input & Condition & Source\\\midrule
+Collision & Collision event received & Sensor\\
+Sensor health & Required sensor unavailable & Sensor\\
+Weather & Precipitation setting at least 80 for 1 s & Scripted\\
+Hazard distance & Configured hazard within 12 m & Scripted\\
+Route deviation & Deviation exceeds 5 m for 2 s & Simulator state\\
+Blockage & Persistent obstacle for 2 s outside a red/yellow-light wait & Sensor\\
+Stall & Speed below 1 km/h without sufficient route progress for 12 s; traffic-light waits reset the timer & Simulator state\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Scenario construction and reset}
+The normal preset supplies a clear-weather reference. Rain and flood presets change the appearance of the road and can create a local low-friction region. Wet appearance and tyre grip are separate settings. A puddle visible in the RGB image cannot by itself establish the friction coefficient. The flood preset models slippery pavement; water depth and hydrodynamics are outside its scope.
+
+The landslide preset places solid objects along an upcoming route segment. Partial and full blockages use different lateral positions. Where suitable rock or debris assets are unavailable, stationary vehicles can provide collision geometry and the system reports the substitution. The combined preset adds reduced grip to an obstructed route. A reset restores prior weather and removes the scenario's own actors. These presets support subsequent takeover tests. The six drives in the current image evaluation used clear daytime conditions.

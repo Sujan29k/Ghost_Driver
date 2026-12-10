@@ -1,12 +1,38 @@
 \chapter{Introduction}
-A parked vehicle appears near the edge of the operator's screen as the simulated car enters a bend. By the time the operator sees the image and steers away, the car may already be closer to the obstruction. A second correction based on another old image can carry the car past the intended line. The research problem is how to present a useful estimate of the current scene while keeping the age and uncertainty of that estimate visible.
+\section{Background and motivation}
+A parked vehicle appears at the edge of the operator's screen as the simulated car enters a bend. By the time the operator sees the image and steers, the car has travelled farther along the bend. A corrective input based on the next delayed picture can overshoot the intended line. Even a clear, smoothly playing video can therefore be a poor guide to the car's present position.
+
+The size of the mismatch depends on both speed and time. At a constant 18 km/h (5 m/s), a car travels 1 m during a 200 ms image delay and 4 m during an 800 ms delay. These are illustrative distances, calculated as speed times delay. The experiment controls the age of an image and uses real timestamps to compare alternative displays. This allows the team to study visual delay even when the operator and simulator use one computer.
+
+\section{Problem statement}
+The operator needs timely cues about lane edges, other vehicles and emerging obstructions. Repeating the latest available picture preserves what the camera saw but leaves these cues behind the vehicle's current position. Moving pixels according to recent motion may reduce this discrepancy. The same operation can shift an obstacle to the wrong position if traffic accelerates or the camera turns. The project therefore needs both a prediction method and a baseline against which a harmful prediction will be counted.
 
 \section{Objectives and scope}
-The engineering objective is to connect a browser operator to a remote CARLA vehicle with explicit control ownership and a braking fallback. The experimental objective is to compare two views of the same drive: the most recent image available under an imposed delay, and an image predicted from that same delayed history. The evaluation has two outcomes: image fidelity and operator performance. A prediction could improve the average appearance of the road yet misplace a newly visible obstacle. Both outcomes therefore matter.
+\begin{enumerate}
+\item Build a browser cockpit that receives simulator video, identifies the selected sender and grants one operator control of a vehicle.
+\item Construct a predictive view from images available by the delayed capture time. Preserve enough information to check this timing independently during replay.
+\item Measure image error against the same actual frame under several visual delays. Examine both the size of the error and how frequently prediction improves on displaying the delayed image.
+\item Provide supervised route following, takeover notification and trial recording so a subsequent study can measure operator response and driving outcomes.
+\end{enumerate}
 
-The project covers simulation, direct manual control, supervised route following, takeover requests, and recording experimental evidence. Its scope ends at the simulator actuator. Claims about physical vehicle stopping distances or suitability for public roads would require separate evidence.
+The midterm evaluation addresses image reconstruction on simulated road scenes. The vehicle, sensors and obstacle interactions run inside CARLA. Autonomous driving provides repeatable route preferences for collection. Steering under human control, recovery after a takeover and the operator's ability to identify a hazard involve additional outcomes beyond image similarity.
 
-\section{Requirements and feasibility}
-The operator must be able to identify the selected vehicle, see whether frames are arriving, steer or brake when authorized, and stop the vehicle from either active driving mode. The experiment must preserve timestamps, align all views to one target time and record the selected condition. A delayed inference result must expire after a reset. Reconnection must leave driving stopped until the operator explicitly resumes it.
+\section{Requirements analysis}
+\begin{table}[htbp]\centering\small
+\caption{Requirements and observable acceptance criteria.}\label{tab:req}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.22\linewidth}XX@{}}\toprule
+Requirement & Design response & Observable check\\\midrule
+Vehicle selection & Separate sender and dashboard credentials; exclusive ownership. & A second operator cannot issue commands to an owned vehicle.\\
+Video supervision & Browser reports decoded frames; sender and broker monitor freshness. & Losing the stream stops driving; reconnecting requires explicit resumption.\\
+Manual driving & Keyboard or gamepad requests steering, throttle and braking; direction is selected separately. & At low speed an authorized driver can change direction. Emergency stop latches braking.\\
+Causal prediction & Timestamped history supplies the earlier pair and a separate scoring reference. & Both predictor input times precede the target for positive horizons.\\
+Reproducible evaluation & Trial manifest, event log and aligned arrays identify the conditions and samples. & An offline evaluator can reproduce the paired comparison and identify exclusions.\\
+\bottomrule\end{tabularx}
+\end{table}
 
-The simulator makes it practical to repeat a hazard without exposing a road user to it. The browser can run on an ordinary operator laptop while rendering and inference share a remote GPU. This reuses available hardware but puts the camera, models and encoder in competition for time. Cross-network operation also depends on an available relay when direct connectivity fails. These resource and connectivity assumptions require a two-computer acceptance test. Operator participation additionally calls for consent and a trial identifier that keeps personal details out of the event log.
+Non-functional requirements include bounded memory, responsive actuation during inference, and clear feedback when data become stale. A throughput figure alone cannot establish these properties. For example, a sender that buffers an increasing number of frames could maintain a stable display rate while the age of each displayed picture increases. The implementation therefore checks frame freshness as well as frame arrival.
+
+\section{Feasibility}
+\paragraph{Technical.} CARLA supplies vehicle dynamics, cameras and route information through a Python API. GPU inference and rendering can share a workstation; the browser remains usable on an operator laptop. The December evaluation establishes that the available GPU can replay the chosen estimator. The proposed two-network trial adds network and encoder load to that test.
+\paragraph{Economic.} Existing workstations, open-source models and simulator assets avoid the cost of instrumenting a physical vehicle. The practical costs are GPU time, disk space for raw image bundles and access to a relay where direct WebRTC connectivity fails. Sampling a subset of frames limits storage while retaining aligned inputs for later experiments.
+\paragraph{Operational and ethical.} A simulation permits repeatable encounters with blocked routes and poor visibility. The operator needs visible authority, a reliable stop control and clear labels distinguishing observed from estimated video. A future participant study also needs consent, pseudonymous trial identifiers and a consistent practice session. The recorded six-drive image experiment used simulator-controlled routes.

@@ -3,14 +3,37 @@ The implementation connects an operator interface, a session coordinator and a s
 
 \begin{table}[htbp]\centering\small
 \caption{Midterm implementation and verification evidence.}\label{tab:work}
-\begin{tabularx}{\linewidth}{@{}p{.20\linewidth}XX@{}}\toprule
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.20\linewidth}XX@{}}\toprule
 Component & Implemented behaviour & Evidence and scope\\\midrule
 Session backend & Authenticates peers, enforces a single owner and rejects stale control transitions. & Backend integration suite exercises socket messages and stop races on localhost.\\
 Browser cockpit & Displays received video and network state; supports braking, manual input and research controls. & Chrome workflows use a synthetic video sender.\\
-CARLA bridge & Separates video processing from actuator updates and applies takeover braking. & Transport fixtures substitute simulator actors; real map and vehicle behaviour need live confirmation.\\
+CARLA bridge & Separates video processing from actuator updates and applies takeover braking. & Transport fixtures cover control transitions. Six live simulator drives supplied images for offline replay.\\
 Predictive display & Selects a delayed history pair, estimates motion and rejects expired work after resets. & Prediction and research tests cover timing, buffer epochs and output alignment.\\
-Recorder and evaluator & Preserve raw paired observations, count dropped recording work and summarize trial outcomes. & Synthetic aligned data exercise scoring and report generation.\\\bottomrule
+Recorder and evaluator & Preserve raw paired observations, count dropped recording work and summarize trial outcomes. & The six-drive replay scored 558 aligned samples.\\\bottomrule
 \end{tabularx}
 \end{table}
 
 The October 28 validation log reports 16 passing backend tests and four browser workflows passing across the documented runs. The December 7 defense audit records a separate Windows Python run with 50 passes, five skips and two configuration errors out of 57 tests. The skips involved the optional transport dependency; the errors arose from a prediction-enabled configuration with perception disabled. These counts describe the recorded environments and revisions. The mixed outcomes make a fresh target-host run particularly important before collecting operator data.
+
+\section{Integration milestones and resolved challenges}
+\subsection{Connection readiness and command ownership}
+A dashboard can discover a sender before CARLA has produced a usable camera image. Discovery, authentication, camera readiness and receipt of a decoded frame are therefore reported separately. This distinction helps locate a failure: a healthy signalling connection and a blank video panel point toward capture, media negotiation or decoding. Tests can advance these events independently, including disconnecting an owner before a sender acknowledgement arrives.
+
+\subsection{Work isolation and cancellation}
+Putting inference in the control loop would make a missed GPU deadline a missed actuation deadline. GhostDriver separates network events, periodic control, image inference, queued research operations and disk writes. A pending research operation retains the safety generation at queue entry, so a stop can invalidate it even during preparation. Likewise an operator can change the display configuration without publishing an older result under the new label.
+
+\subsection{Stationary scenes and camera turns}
+A stopped car provides a revealing test: the delayed image may already closely match the reference. Flow noise can create visible movement where simply repeating the old frame would have succeeded. The current warper suppresses small, unreliable vectors. During a turn it treats shared pan separately from local object motion. Figure~\ref{fig:turnexample} illustrates the type of distortion that motivated these changes.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{figures/comparison_800ms_turning.png}
+\caption{Development replay of a turn at an 800 ms horizon. Compare the lane markings and building edges with the reference panel. This archived comparison predates the six-drive evaluation.}\label{fig:turnexample}
+\end{figure}
+
+\subsection{Trial integrity}
+A saved image set can be unsuitable for replay even when the file opens. The evaluator checks input spacing, the delay cutoff and consistent identifiers before scoring. Both views must use the same reference. Otherwise a method that failed on difficult frames might appear stronger simply because those frames were absent from its average. All 558 bundles in the current session passed the recorded alignment checks.
+
+\section{Performance diagnosis}
+A GPU-equipped machine can still run inference on its CPU. The December 8 profiling record documents this issue on the Windows host: the installed PyTorch build reported CUDA unavailable while the simulator also occupied the CPU. The project verified the runtime device separately from the hardware inventory. Once CUDA was available, repeated kernel launches for fixed input shapes were another source of delay. The implementation supports CUDA graph replay for suitable shapes, reducing repeated launch work. These engineering changes affect the time required to produce an image. They do not by themselves establish better pixel accuracy.
+
+The operator interface exposes several independent symptoms. If camera frames are fresh at the sender but decoded frames stop arriving, inspection belongs on the media path. If the peer connection is healthy while inference time rises, reducing model workload or using a single-panel view can isolate processing cost. If telemetry and video remain active but the authority indicator shows stopped, restoring video alone cannot reactivate driving. Distinguishing these cases was an important integration outcome because each can look like an unresponsive dashboard to an operator.

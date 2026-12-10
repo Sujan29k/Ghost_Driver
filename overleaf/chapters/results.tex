@@ -1,5 +1,80 @@
 \chapter{Experiments, Results, and Discussion}
-\section{Does limiting extrapolation help at long delays?}
+\section{Six-drive evaluation of the current predictor}
+The December 9 session recorded two approximately one-minute autonomous drives per configured delay in clear daytime conditions in CARLA Town10HD. The first repeat used a straight route preference and the second a right-turn preference. The session report records a replacement for a 500 ms drive that spent most of its time stalled in traffic. The six retained drives supplied 558 usable samples, with zero skipped. Offline replay used RAFT-Small with ten iterations, PanStab, damping 0.5 and a 160-pixel cap. The RTX 5060 Laptop GPU averaged 17.64 ms per prediction in replay; this time excludes network transport and display.
+
+\subsection{Measuring image error}
+For candidate image $X$ (delayed or predicted) and reference $R$, let $j$ index the $n=3HW$ colour values in an image of height $H$ and width $W$. Each value lies between 0 and 255. Mean absolute error (MAE) is the average intensity difference. Peak signal-to-noise ratio (PSNR) uses squared error and is expressed in decibels:
+\begin{align}
+ \mathrm{MAE}(X,R)&=\frac{1}{n}\sum_{j=1}^{n}|X_j-R_j|,\\
+ \mathrm{MSE}(X,R)&=\frac{1}{n}\sum_{j=1}^{n}(X_j-R_j)^2,\\
+ \mathrm{PSNR}(X,R)&=10\log_{10}\!\left(\frac{255^2}{\mathrm{MSE}(X,R)}\right).
+\end{align}
+Lower MAE and higher PSNR indicate closer images. Exact matches have zero squared error and infinite PSNR; the benchmark reports a mean over finite PSNR values.
+
+The structural similarity index (SSIM) compares local brightness, contrast and structure~\cite{wang2004ssim}. Within each colour channel, an $11\times11$ Gaussian window with standard deviation 1.5 supplies local means $\mu_X,\mu_R$, variances $\sigma_X^2,\sigma_R^2$ and covariance $\sigma_{XR}$. The frame score averages the following local value across positions and channels:
+\begin{equation}
+ \frac{(2\mu_X\mu_R+C_1)(2\sigma_{XR}+C_2)}
+ {(\mu_X^2+\mu_R^2+C_1)(\sigma_X^2+\sigma_R^2+C_2)},
+ \qquad C_1=6.5025,\quad C_2=58.5225 .
+\end{equation}
+Higher SSIM indicates closer local structure; identical images score one.
+
+\subsection{Counting a win}
+For sample $i$, let $b_i=\mathrm{MAE}(B_i,R_i)$ and $p_i=\mathrm{MAE}(P_i,R_i)$. A predicted error of 8 improves on a delayed error of 12, but loses to a delayed error of 5. Thus $p_i$ measures fidelity and $b_i-p_i$ measures the benefit over the available view. With $N$ valid samples, bars denoting sample means, and $\mathbf{1}$ equal to one when its condition holds:
+\begin{align}
+ \text{Prediction win rate (\%)} &= \frac{100}{N}\sum_{i=1}^N \mathbf{1}[b_i-p_i>10^{-9}],\\
+ \text{Mean error reduction (\%)} &=100\,\frac{\bar b-\bar p}{\bar b}.
+\end{align}
+Ties remain in the denominator. A secondary measure counts samples where MAE falls, SSIM rises and PSNR rises together: $100 N_{\mathrm{all\ three}}/N$. This counts agreement across metrics while preserving their individual units.
+
+\begin{table}[htbp]\centering\small
+\caption{Per-drive comparison. MAE columns show the delayed baseline and prediction against the same actual frame.}\label{tab:sessionruns}
+\begin{tabular}{lrrrrr}\toprule
+Delay / repeat & Delayed MAE & Predicted MAE & Reduction & Wins/total & Win rate\\\midrule
+200 ms / 1 & 11.66 & 8.80 & 24.50\% & 80/97 & 82.47\%\\
+200 ms / 2 & 16.64 & 13.37 & 19.63\% & 84/92 & 91.30\%\\
+500 ms / 1 & 19.56 & 17.04 & 12.87\% & 85/93 & 91.40\%\\
+500 ms / 2 & 23.47 & 22.26 & 5.14\% & 65/91 & 71.43\%\\
+800 ms / 1 & 17.33 & 16.17 & 6.70\% & 43/90 & 47.78\%\\
+800 ms / 2 & 20.48 & 18.74 & 8.51\% & 78/95 & 82.11\%\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\caption{Pooled results. Arrows show delayed to predicted mean scores. Counts pool individual samples across drives.}\label{tab:sessionpool}
+\begin{tabular}{lccc}\toprule
+Delay & MAE & SSIM & PSNR (dB)\\\midrule
+200 ms & $14.08\to11.03$ & $.646\to.699$ & $21.90\to23.46$\\
+500 ms & $21.49\to19.62$ & $.540\to.567$ & $18.59\to19.33$\\
+800 ms & $18.95\to17.49$ & $.579\to.596$ & $20.81\to21.44$\\
+Overall & $18.14\to16.00$ & $.589\to.622$ & $20.45\to21.43$\\\midrule
+Delay & MAE reduction & Wins/total & Win rate\\\midrule
+200 ms & 21.70\% & 164/189 & 86.77\%\\
+500 ms & 8.70\% & 150/184 & 81.52\%\\
+800 ms & 7.70\% & 121/185 & 65.41\%\\
+Overall & 11.77\% & 435/558 & 77.96\%\\\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:sessionpool} gives $(164+150+121)/(189+184+185)=435/558$: 435 wins, 118 losses and five ties. Mean predicted error was 16.00 intensity levels. SSIM improved on 424 samples (75.99\%) and PSNR on 453 (81.18\%). All three improved on the same 400 samples (71.68\%). The 77.96\% win rate uses MAE alone and describes how often the predictive display improved the image. Driving performance requires a separate operator trial.
+
+\subsection{Why the longer horizon is difficult}
+The mean measured horizons were 220.4, 519.7 and 817.6 ms. At a nominal 800 ms the motion estimate must reach four times farther than at 200 ms. A small flow error can shift a lane edge too far. A turn begun after the input pair can change the direction of the camera. A passing bus can uncover pixels that were absent from both inputs. These mechanisms could explain individual errors. The two 800 ms drives had win rates of 47.78\% and 82.11\% (Table~\ref{tab:sessionruns}), so the six drives cannot isolate delay from scene differences. Replaying all delays at matching moments on the same drive would test that explanation. Even at 800 ms, prediction reduced pooled MAE by 7.70\%.
+
+\section{Observations at the level of individual samples}
+Pooling all frames gives the frequency of improvement; it hides the magnitude of losses. Figure~\ref{fig:gains} plots each saved pair using its signed MAE gain. A point at zero means repeating the image was equally accurate. A value of $-5$ means predicting added five intensity levels of average pixel error for that sample.
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{figures/session-error-gains.pdf}
+\caption{Distribution of paired reconstruction gains for the current model. Horizontal position encodes gain; vertical jitter separates overlapping observations. Source: the 558 pairs in the December session.}\label{fig:gains}
+\end{figure}
+
+Median gain fell from 2.91 intensity levels at 200 ms to 1.43 at 500 ms and 1.02 at 800 ms. The most severe individual regression occurred at 500 ms, where one prediction added 15.54 levels of error. The 800 ms group had the lowest win rate but a less extreme worst observed loss (3.20 levels). An interface intended for continuous operation should therefore be assessed on both typical frames and occasional large regressions. Identifying the physical cause of a particular outlier requires reviewing its raw image bundle.
+
+The two 800 ms runs also illustrate the difference between counting wins and measuring error. The first improved on 43 of 90 samples, yet its mean error fell from 17.33 to 16.17: gains on its winning frames outweighed the losses on the rest. The second improved on 78 of 95. Neither run alone characterizes all motion at this horizon.
+
+\paragraph{Time and displacement.} Average replay processing times at 200, 500 and 800 ms were 18.62, 17.05 and 17.22 ms. These figures cover flow inference plus warping on the recorded setup. They exclude scoring, transport and browser display. Only about 0.08\% of pixels reached the final displacement cap on average across the session. The mere presence of a 160-pixel limit therefore does not explain the observed mean improvement; a matched ablation would be needed to measure its contribution.
+
+\section{Historical prototype: displacement limits}
 An earlier prototype evaluated stored CARLA sequences under six weather conditions. At each tested horizon the repeat baseline displayed the delayed frame; the models extrapolated to the reference time. Table~\ref{tab:ablation} recomputes an equal-weight mean of the six condition means in the archived CSVs. Each configuration contains 515 frame pairs across the weather and horizon combinations. The constrained configuration combines a stepwise warp, damping and a displacement cap. Its difference from the unrestricted run measures the combined configuration change.
 
 \begin{table}[htbp]\centering
@@ -26,6 +101,12 @@ A larger archived run used stepwise extrapolation with unit damping, no displace
 
 \section{What does the detector training record establish?}
 The stored YOLOv8n run used the COCO128 configuration and a 640-pixel input setting. Comparing the first and final rows of the 50-epoch training log, precision rose from .656 to .795, recall from .543 to .758, and mAP at a 0.50 overlap threshold from .626 to .828. This comparison uses the initial epoch as the within-run reference. COCO128 reuses the same small image set for validation, so the increase documents fitting on that configuration. It leaves open how reliably the model detects traffic in new CARLA sessions. Its standard classes also leave hazards such as floodwater outside the trained label set.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{figures/fig10_yolo_training_curves.png}
+\caption{Recorded detector fitting curves across 50 epochs on COCO128. These curves characterize the detector run; the predictive-display results above score pixel reconstruction.}\label{fig:detector}
+\end{figure}
+In Figure~\ref{fig:detector}, precision describes the fraction of accepted detections that match annotated objects. Recall describes the fraction of annotated objects found. Mean average precision summarizes the precision--recall curve across classes at specified overlap thresholds. A high detector score can coexist with a poor extrapolated view because detection and image synthesis are evaluated against different targets.
 
 \section{What evidence exists for operator performance?}
 The available JSON and CSV evaluation examples illustrate the output format using synthetic input. Local browser tests exercise interaction and braking. Neither source contains a comparison of human drivers under the two display conditions. The repository evidence reviewed here supports software verification and offline visual comparisons. Route completion, takeover response and collision differences between displays remain open outcomes. Appendix~\ref{app:evidence} identifies the records behind the reported results.

@@ -1,0 +1,53 @@
+\chapter{Perception and Predictive Display}
+\section{Model selection and division of labour}
+GhostDriver runs two distinct vision tasks. The detector labels visible road users on the delayed observation. The motion estimator takes two observations and estimates a displacement at each image location. The predictor uses those displacements to draw an estimate at a later time. A detection label describes an object class; a displacement describes motion in camera pixels. The experiment can evaluate the predicted image without access to a ground-truth object label.
+
+Repeating the delayed image is the simplest baseline and a strong competitor when the car is stationary. Farneb\"ack supplies a classical dense estimator using grayscale images and local polynomial approximations. RAFT-Small supplies the learned alternative using colour image features. The smaller RAFT variant limits computation on the GPU that also renders CARLA. GhostDriver uses a pretrained checkpoint for motion estimation. Refining flow ten times for one image pair changes the inference calculation; it does not train new weights.
+
+\section{From a camera pair to dense optical flow}
+Figure~\ref{fig:raftpipeline} follows the data from two observed images to one predicted view. Only the scoring stage requires the actual target image. This lets the identical predictor be used while driving and in offline replay.
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{figures/raft-pipeline.pdf}
+\caption{Processing stages for the RAFT-Small and PanStab display.}\label{fig:raftpipeline}
+\end{figure}
+\subsection{Image preparation}
+The sender checks that the earlier and delayed images have matching dimensions and three colour channels. In the implemented RAFT path, images are converted from BGR to RGB and resized with area interpolation. The default flow width is 480 pixels: a $640\times360$ camera frame becomes $480\times270$ before padding to the network stride. The network works at reduced spatial resolution to lower the cost of comparing locations. The final displacement field is resized to the camera dimensions and its horizontal and vertical components are scaled to native pixel units. Otherwise a ten-pixel movement on the smaller image would be incorrectly applied as ten pixels on the larger one.
+
+\subsection{Feature matching}
+The implementation supplies the delayed image first and the earlier image second. This order estimates backward flow, which describes where a feature now visible in the delayed image came from. A shared feature encoder describes visual neighbourhoods on a grid at one-eighth resolution. For feature vectors $f_B(i)$ and $f_A(j)$, the matching score has the form
+\begin{equation}
+ C(i,j)=\frac{f_B(i)^{\mathsf T}f_A(j)}{\sqrt{d}},
+\end{equation}
+where $d$ is the feature dimension. Both $i$ and $j$ are two-dimensional positions. The resulting correlation volume therefore has four spatial indices. Pooling over candidate positions builds a four-level pyramid. A car door may match more than one patch of similar colour; contextual features and neighbouring motion help the network choose a consistent displacement~\cite{teed2020raft}.
+
+\subsection{Recurrent refinement}
+The small model starts with coincident coordinate grids. At each iteration it looks up scores near the current match using a radius of three grid cells at each pyramid level. A recurrent update unit combines these scores, the current flow and context from the delayed image, then proposes a residual displacement:
+\begin{equation}
+ u^{(k+1)}(i)=u^{(k)}(i)+\delta u^{(k)}(i).
+\end{equation}
+The ten updates reuse evidence from the same pair. They can correct a mismatch between observed images; any steering change after capture remains unknown. The small model upsamples the final field, removes padding and checks for finite values before passing it to the warper.
+
+\section{Constructing the predicted view with PanStab}
+A single flow vector includes both camera motion and motion relative to the camera. During steering, much of the scene may move sideways together. Extending this global movement unchanged over 800 ms can bend a lane boundary or drag a building across the screen. PanStab estimates a representative camera pan from a horizontal band of the image, then treats the remaining motion separately.
+
+For history spacing $\Delta$ and target horizon $h$ in seconds, a local backward flow vector $u$ and a representative pan $g$ give the relative displacement scale
+\begin{equation}
+ d_{\rm rel}=0.5\,(h/\Delta)(u-g).
+\end{equation}
+The pan term has its own horizon-dependent damping, $1/(1+2.8h)$, followed by a smooth limit of 26 pixels on its magnitude. In the live path a temporal filter can smooth pan velocity between successive observations. The implementation suppresses tiny or isolated flow vectors to reduce visible drift in stationary areas. These operations act on different sources of error; reducing all motion equally would also suppress genuine movement of nearby objects.
+
+The warper follows the combined displacement in midpoint integration steps, then limits the final displacement length to 160 pixels. It samples colour from the delayed image at the resulting source coordinates. The GPU path uses Lanczos resampling; the CPU fallback uses OpenCV's Lanczos-4 interpolation. Sampling once at the end avoids repeatedly interpolating the colour image. A coordinate outside the captured field has no measured source colour. Border handling can fill the output, but a numerical value at that pixel provides no evidence about a newly revealed pedestrian.
+
+\section{Detection and precision management}
+The Ultralytics YOLOv8n detector~\cite{jocher2023yolov8} supplies bounding boxes for cars, trucks, buses, people, bicycles and motorcycles. The image-area fraction of a box is
+\begin{equation}
+ a=\frac{(x_2-x_1)(y_2-y_1)}{WH}.
+\end{equation}
+A large box can draw the operator's attention to an object. Its projected area also depends on the object's size and viewpoint, so the advisory cannot determine braking distance. Annotations use the observed delayed frame. The evaluation scores raw arrays before labels, boxes and interface text are drawn.
+
+Precision selection affects inference time and robustness. On supported CUDA devices the code can execute parts of inference in mixed precision while preserving coordinates and sensitive calculations in single precision. An invalid flow triggers a full-precision retry; repeated failures disable the mixed-precision path. The session record reports mixed precision on an RTX 5060 Laptop GPU, zero fallbacks and zero invalid predictions. This establishes the recorded operating condition; a separate matched comparison is needed to quantify the speed or accuracy contribution of precision alone.
+
+\section{Worked example of relative motion}
+Consider a textured feature on a vehicle moving to the right. It appears at horizontal coordinate 100 in the earlier frame and 104 in the delayed frame, separated by 0.10 s. At the delayed location its backward flow is approximately $100-104=-4$ pixels. For a 0.50 s horizon, the time ratio is five. With zero camera pan, uniform local flow and scale 0.5, the backward sampling offset is approximately $0.5\times5\times(-4)=-10$ pixels. An output location at 114 consequently samples the observed colour at 104. The image feature appears ten pixels farther right. This example is deliberately uniform so the midpoint steps have the same direction. At a boundary, neighbouring vectors can differ and interpolation becomes important.
+
+This construction explains why a better estimate of optical flow is only one part of a better predictive display. If the vehicle stops just after the delayed observation, the measured displacement of four pixels can be exactly correct and the extrapolated ten-pixel shift can still be wrong. Conversely, a constrained forecast can produce a more accurate image even when its estimate of future motion is deliberately conservative.

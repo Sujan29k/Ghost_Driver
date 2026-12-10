@@ -1,33 +1,66 @@
 \chapter{Methodology and System Design}
-\section{Following one frame and one command}
-The camera attached to the CARLA vehicle delivers an image and simulation timestamp to the Python bridge on the simulation host. The bridge puts the observation into a bounded history. A video worker selects the required view, optionally annotates the delayed image with detections, and supplies the resulting video to the WebRTC sender. The React dashboard decodes the stream and reports whether new frames actually arrive. The Express backend uses Socket.IO to authenticate the peers and exchange session information. Once connected, video travels between peers directly or through a TURN relay. Figure~\ref{fig:architecture} places these responsibilities on the two machines.
+\section{From camera to dashboard and back}
+Figure~\ref{fig:architecture} follows one driving command and its visual feedback. The boxes group software by responsibility. In the single-laptop setup, CARLA, the Python bridge, the backend and the browser all run on the same computer. In a two-computer setup, CARLA and the bridge can run on a remote GPU host.
 
-On the return path, a steering input becomes a sequenced manual control message. The backend checks ownership and authority before forwarding it. The Python actuator loop applies an accepted command to the simulated vehicle. A mode change follows a separate acknowledgement path: the dashboard can display the new authority after the bridge has applied it. A newer stop invalidates a late acknowledgement. This prevents an earlier request to drive from taking effect after the operator has pressed stop.
 
-\begin{landscape}
-\begin{figure}[p]\centering
-\includegraphics[width=\linewidth,height=.86\textheight,keepaspectratio]{figures/arch_system_architecture.png}
-\caption{System architecture. The simulation host supplies camera video; the operator workstation manages the session and presents the driving interface. Source: GhostDriver architecture diagram.}\label{fig:architecture}
-\end{figure}
-\end{landscape}
+\begin{enumerate}
+\item \textbf{Connect.} The React dashboard presents a dashboard token to the Express backend. This acts like a password for the operator role. The Python bridge identifies itself separately with a sender token. The backend checks which dashboard owns the selected vehicle before forwarding driving commands. Running locally still requires this check.
+\item \textbf{Watch.} A camera attached to the simulated vehicle sends timestamped images to the Python bridge. The bridge selects the delayed or predicted view and sends it to the browser over WebRTC. Socket.IO carries the messages that establish the video session. On one laptop, WebRTC can connect the bridge directly to the browser. A TURN relay is an option when a direct connection fails. The tunnel shown in the proposal allows a remote bridge to reach the backend.
+\item \textbf{Drive.} When the operator presses W in manual mode, the browser sends the input via Socket.IO. The backend checks authority, then the bridge applies throttle in CARLA. Speed and gear return as telemetry. The next camera image shows the vehicle's response. A stop or loss of supervision can latch the brakes.
+\end{enumerate}
 
-\section{Constructing a causal prediction}
-Let $t_r$ be the newest simulation timestamp and $D$ the configured visual delay. Choose the latest observation $d$ satisfying $t_d\leq t_r-D$ and its earlier neighbour $p$. The predictor receives only $p$ and $d$. The current reference image $r$ is reserved for evaluation or an explicitly selected comparison panel. Define the observed spacing $\Delta=t_d-t_p$ and the prediction horizon $h=t_r-t_d$. Using these measured intervals accommodates skipped frames.
-
-The baseline displays $d$ unchanged. For prediction, the bridge estimates backward flow $F$ from $d$ toward $p$ using RAFT-Small or Farneb\"ack. For each target pixel $x$, it samples the delayed image at a displaced location:
-\begin{equation}
- \hat I_r(x)=I_d\!\left(x+\operatorname{cap}_{L}\!\left(s\,\frac{h}{\Delta}F(x)\right)\right).
-\end{equation}
-Here the cap limits vector length while retaining direction. The implementation in \texttt{prediction.py} defaults to $s=0.7$ and $L=80$ pixels. A large observed movement or long horizon can otherwise shift a foreground edge far beyond its plausible position. Damping can also underpredict genuine fast motion. Figure~\ref{fig:flow} shows where the reference branches away from prediction.
+\subsection{From sign-in to the first displayed frame}
+The dashboard first obtains the list of registered senders. Selecting a ready sender associates the operator with that vehicle, then the peers exchange the information required to open a media connection. The browser distinguishes a connected session from a stream with decoded frames. Only after the latter is observed can the operator request driving authority. On the reverse communication path, telemetry reports the velocity and actual gear measured in CARLA. Showing these alongside the operator's requested controls helps distinguish a sent steering command from a vehicle that has already responded.
 
 \begin{landscape}
 \begin{figure}[p]\centering
-\includegraphics[width=\linewidth,height=.86\textheight,keepaspectratio]{figures/dfd_level_2_prediction.png}
-\caption{Prediction data flow. Follow the delayed history into motion estimation and the reference frame into comparison and scoring. Source: GhostDriver prediction diagram.}\label{fig:flow}
+\includegraphics[width=\linewidth,height=.83\textheight,keepaspectratio]{figures/system_architecture.jpeg}
+\caption{GhostDriver proposal architecture. The upper path delivers the camera view. The lower path carries commands and returns vehicle telemetry.}\label{fig:architecture}
 \end{figure}
 \end{landscape}
 
-\section{Driving authority and measurement}
-In manual mode the bridge monitors command freshness. The documented manual watchdog applies braking after 750 ms without updates. Autonomous mode delegates route following to CARLA Traffic Manager and requires fresh supervision. A hazard trigger can request takeover, disable autonomous driving and latch the brakes. The operator must acknowledge and deliberately re-establish control. A stream reconnect alone cannot release braking.
+\section{Choosing the images}
+The bridge stores raw camera observations with frame IDs and simulation timestamps. For target time $t_r$ and configured visual delay $D$, the reference $R$ is the newest observed image. The delayed image $B$ is the latest frame at or before $t_r-D$. RAFT-Small compares an earlier frame $A$ with $B$ and refines its motion estimate ten times. PanStab separates camera pan from relative image motion and warps $B$ to produce prediction $P$. The evaluated configuration uses fixed motion scale 0.5 and a displacement cap of 160 pixels. The predictor receives the two historical images; the recorder reserves $R$ for comparison.
 
-The recorder stores the configuration, event order, frame identifiers, simulation timestamps and trial outcome. The evaluator checks that each delayed input preceded the cutoff and that both candidate images share a reference. It computes mean absolute pixel error, PSNR and SSIM on unannotated images. PSNR expresses pixel error on a logarithmic scale; SSIM compares local structure, brightness and contrast~\cite{wang2004ssim}. Higher values are favourable for both latter metrics. Route completion, collisions and takeover response are separate task outcomes. Round-trip network time, model inference time and the injected visual delay measure different intervals.
+The time between inputs is $\Delta=t_B-t_A$. The time to predict ahead is $h=t_r-t_B$. For example, RAFT can measure motion between 9.70 and 9.80 seconds ($\Delta=100$ ms) and project it to 10.00 seconds ($h=200$ ms). Skipped frames can make $h$ exceed the configured delay.
+
+\begin{table}[htbp]\centering
+\caption{Expected RAFT input interval at steady camera frame rates. These examples describe selection behaviour; each recorded sample carries its measured \texttt{intervalMs}.}
+\begin{tabular}{ccc}\toprule
+Configured delay & At 15 frames/s & At 20 frames/s\\\midrule
+200 ms & 67 ms & 100 ms\\
+500 ms & 67 ms & 100 ms\\
+800 ms & 67 ms & 100 ms\\\bottomrule
+\end{tabular}
+\end{table}
+
+The selector uses timestamps. At delays of at least 200 ms, it first checks the frame immediately before $B$. If the gap is below 55 ms, it checks up to two earlier candidates for a gap between 55 and 160 ms. If neither qualifies, it keeps the original pair. At 15 frames/s the adjacent gap is about 67 ms. At 20 frames/s it is 50 ms, so the usual selection skips one frame. A very short interval makes small motion difficult to measure: estimating two pixels when a cyclist moved one doubles the inferred speed. Over a long interval the cyclist may turn or disappear behind another vehicle, making the earlier motion less representative.
+
+\section{Recording a fair comparison}
+During a trial the recorder samples raw, unannotated images at most twice per second. With raw saving enabled, a bundle holds the selected inputs, reference, prediction when available, frame IDs and timestamps. Camera capture continues between saved bundles. Offline replay uses the same reference for $B$ and $P$. For a 500 ms trial this asks whether extrapolating the roughly half-second-old view gives a closer picture of the current scene than displaying it unchanged. The configured delay measures an offset in simulation time; network and inference timing are recorded separately.
+
+\section{Runtime architecture and tools}
+React renders the cockpit, Zustand holds session and control state, and Vite builds the browser application. Express hosts the backend and Socket.IO distributes commands, signalling and telemetry. On the simulation host, the Python CARLA client receives camera data and issues actuation commands. The aiortc library supplies the WebRTC sender~\cite{w3c2021webrtc}, PyTorch runs learned inference and OpenCV converts and resamples images. Research mode requires matching CARLA client and server releases. The evaluated drives used CARLA 0.9.16.
+
+\subsection{Work scheduling and freshness}
+The camera callback puts a timestamped observation into bounded history and signals the inference worker. The worker reads the latest available frame. Processing the whole backlog could preserve output frame rate while steadily increasing the age of each picture shown. A separate actuator thread targets a 20 ms period, allowing braking and authority checks to proceed during an expensive forward pass. These periods describe scheduling targets; actual camera, inference and display rates depend on host load.
+
+Selection and publication are separated by a model call. Suppose the operator changes the delay from 200 to 800 ms while that call is running. The publication step checks the configuration revision and history epoch, discarding a result prepared for the earlier setting. A timestamp rollback or a gap longer than one second clears the history, preventing an image from a new session from being paired with one from an earlier session. The dashboard can show buffering while the history refills.
+
+\subsection{What the clocks measure}
+\begin{table}[htbp]\centering\small
+\caption{Timing measurements used by the research platform.}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.24\linewidth}XX@{}}\toprule
+Measurement & Source & Interpretation\\\midrule
+Input spacing and horizon & Simulation timestamps on three observations & How much motion was observed and how far it was extrapolated.\\
+Prediction time & Elapsed time on the sender or replay host & Cost of estimating flow and drawing an estimated frame.\\
+Network round trip & Browser or peer connection measurements & Time for a request and response along the measured path.\\
+Takeover response & Trigger and acknowledgement on sender clock & Time until the acknowledgement reaches the sender, including signalling.\\\bottomrule
+\end{tabularx}
+\end{table}
+A 500 ms history offset changes which image the sender selects. A round trip does not reveal one-way camera-to-screen latency without additional instrumentation. Likewise the browser can receive a steady sequence of frames even while the simulated viewpoint in each picture is old.
+
+\section{Dataset construction and provenance}
+The six-drive camera produced $640\times360$ colour images with a $90^\circ$ field of view. The session used Town10HD in clear daylight with traffic configured for 30 vehicles, five bicycles and 20 pedestrians. The six retained recordings covered 361.47 s. Of the captured stream, 558 bundles were saved and accepted for evaluation. Acquisition runs at camera cadence; the recorder samples aligned bundles at most twice per second.
+
+The manifest captures configuration and provenance at trial start. The event log adds timestamped state changes, sensor events and the final outcome. A separate writer accepts up to four waiting image jobs; overload increments a drop counter instead of blocking the actuator thread. Replay uses the saved identifiers and timing metadata to pair every reconstructed image with its own delayed baseline and reference. The repository also includes earlier weather sequences, a detector fitting log and historical optical-flow benchmarks. Each supports a different claim; the ten-iteration results in this report come from the six-drive session.
