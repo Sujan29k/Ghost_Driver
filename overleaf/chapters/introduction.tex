@@ -1,38 +1,40 @@
-\chapter{Introduction}
-\section{Background and motivation}
-A parked vehicle appears at the edge of the operator's screen as the simulated car enters a bend. By the time the operator sees the image and steers, the car has travelled farther along the bend. A corrective input based on the next delayed picture can overshoot the intended line. Even a clear, smoothly playing video can therefore be a poor guide to the car's present position.
+\chapter{INTRODUCTION}
 
-The size of the mismatch depends on both speed and time. At a constant 18 km/h (5 m/s), a car travels 1 m during a 200 ms image delay and 4 m during an 800 ms delay. These are illustrative distances, calculated as speed times delay. The experiment controls the age of an image and uses real timestamps to compare alternative displays. This allows the team to study visual delay even when the operator and simulator use one computer.
+\section{Background}
 
-\section{Problem statement}
-The operator needs timely cues about lane edges, other vehicles and emerging obstructions. Repeating the latest available picture preserves what the camera saw but leaves these cues behind the vehicle's current position. Moving pixels according to recent motion may reduce this discrepancy. The same operation can shift an obstacle to the wrong position if traffic accelerates or the camera turns. The project therefore needs both a prediction method and a baseline against which a harmful prediction will be counted.
+Autonomous driving technology has progressed rapidly across perception, localization, and motion planning, yet fully driverless deployment under SAE Level 4 and Level 5 automation~\cite{sae2021j3016} remains constrained by complex edge cases. Unmapped construction zones, roadblocks from landslides or floods, severe weather degradation, and stalled traffic scenarios frequently exceed the operational design domain (ODD) of an onboard planner. Remote teleoperation---where a human operator supervises an autonomous vehicle and assumes direct driving authority over a wireless network---has emerged as an essential fallback mechanism to safely recover vehicles from such edge cases.
 
-\section{Objectives and scope}
+In a teleoperated driving loop, camera video must be captured, encoded, transmitted over a wide-area network, decoded, and displayed to a remote operator, whose steering and braking commands then traverse the return link to the vehicle actuators. Even over modern broadband and cellular links, end-to-end visual feedback incurs hundreds of milliseconds of latency. Because the operator steers using an image captured in the past, delayed visual feedback induces phase lag, over-steering oscillations, and late braking around unexpected obstacles. \textit{GhostDriver} is a simulated teleoperation and predictive-display research platform built on CARLA~\cite{dosovitskiy2017carla} that combines safety-critical remote control with lightweight deep-learning optical-flow extrapolation to visually compensate for feedback delay while preserving full transparency regarding prediction uncertainty.
+
+\section{Motivation}
+
+Empirical human-factors studies show that remote driving performance degrades markedly once visual feedback latency exceeds roughly 300~ms~\cite{neumeier2019teleoperation}. When an obstacle appears as a vehicle enters a curve, reacting to stale imagery causes the vehicle to travel meters beyond the operator's perceived position before corrective commands arrive. Subsequent corrections based on equally delayed frames frequently trigger unstable lane-departure oscillations.
+
+Existing latency-mitigation approaches fall into two extremes: geometric corridor overlays that convey vehicle kinematics without updating dynamic road actors, or heavy generative neural video predictors that require massive GPU compute, operate at low resolution, and risk hallucinating non-existent obstacles. Furthermore, practical teleoperation research requires strict safety architecture---explicit single-operator ownership, independent command and video-freshness watchdogs, fail-closed braking, and causally isolated experimental logging---that is rarely unified in open-source prototypes. The motivation behind \textit{GhostDriver} is to engineer a complete, safety-hardened, real-time teleoperation platform that leverages lightweight optical-flow prediction (\texttt{RAFT-Small}, 0.99M parameters) paired with physics-calibrated warping and GPU optimization so that latency compensation can be rigorously evaluated without sacrificing frame rate, visual sharpness, or safety guarantees.
+
+\section{Objectives}
+
+The primary objectives of the \textit{GhostDriver} project are:
+
 \begin{enumerate}
-\item Build a browser cockpit that receives simulator video, identifies the selected sender and grants one operator control of a vehicle.
-\item Construct a predictive view from images available by the delayed capture time. Preserve enough information to check this timing independently during replay.
-\item Measure image error against the same actual frame under several visual delays. Examine both the size of the error and how frequently prediction improves on displaying the delayed image.
-\item Provide supervised route following, takeover notification and trial recording so a subsequent study can measure operator response and driving outcomes.
+  \item To design and implement a secure, authenticated, full-stack teleoperation platform connecting a browser-based operator cockpit to a remote CARLA autonomous driving simulator over WebRTC and Socket.IO, governed by exclusive control ownership, fail-closed braking latches, and independent multi-layer safety watchdogs.
+  \item To develop a causally isolated, real-time AI predictive-display pipeline combining \texttt{YOLOv8n} road-object detection and \texttt{RAFT-Small} optical-flow extrapolation with pan-stabilized, high-sharpness GPU warping to reconstruct estimated future views across controlled visual delays (0--800~ms).
+  \item To build a deterministic research evaluation harness supporting autonomous-to-manual takeover scenarios (severe weather, low-friction zones, and static obstructions), bounded asynchronous trial recording, and offline alignment-verified scoring of both image fidelity (MAE, PSNR, SSIM) and teleoperation task outcomes.
 \end{enumerate}
 
-The midterm evaluation addresses image reconstruction on simulated road scenes. The vehicle, sensors and obstacle interactions run inside CARLA. Autonomous driving provides repeatable route preferences for collection. Steering under human control, recovery after a takeover and the operator's ability to identify a hazard involve additional outcomes beyond image similarity.
+\section{Problem Statement}
 
-\section{Requirements analysis}
-\begin{table}[htbp]\centering\small
-\caption{Requirements and observable acceptance criteria.}\label{tab:req}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.22\linewidth}XX@{}}\toprule
-Requirement & Design response & Observable check\\\midrule
-Vehicle selection & Separate sender and dashboard credentials; exclusive ownership. & A second operator cannot issue commands to an owned vehicle.\\
-Video supervision & Browser reports decoded frames; sender and broker monitor freshness. & Losing the stream stops driving; reconnecting requires explicit resumption.\\
-Manual driving & Keyboard or gamepad requests steering, throttle and braking; direction is selected separately. & At low speed an authorized driver can change direction. Emergency stop latches braking.\\
-Causal prediction & Timestamped history supplies the earlier pair and a separate scoring reference. & Both predictor input times precede the target for positive horizons.\\
-Reproducible evaluation & Trial manifest, event log and aligned arrays identify the conditions and samples. & An offline evaluator can reproduce the paired comparison and identify exclusions.\\
-\bottomrule\end{tabularx}
-\end{table}
+Remote teleoperation of driverless vehicles under realistic network conditions suffers from three tightly coupled challenges. First, visual feedback delay decouples the operator's mental model of vehicle pose from true physical state, leading to steering overshoot, late hazard avoidance, and degraded situational awareness~\cite{kamtam2024latency}. Second, naive optical-flow extrapolation introduces severe practical failure modes: sub-pixel estimation noise magnifies stationary scenes into blurred drift at long horizons (500--800~ms), single-step linear warping kinks curved trajectories and cuts sharpness in half, transient steering yaw spikes yank the predicted camera sideways, and default real-time video encoders further blur fine road markings. Third, deploying deep perception and prediction models alongside a real-time simulator easily saturates host CPU/GPU resources, collapsing display frame rates to 2--4~FPS and invalidating interactive driving unless kernel-launch overhead, color-space conversion, threading, and browser rendering are jointly engineered. Without strict causal separation between delayed inputs and ground-truth reference frames, experimental evaluations also risk silent data leakage.
 
-Non-functional requirements include bounded memory, responsive actuation during inference, and clear feedback when data become stale. A throughput figure alone cannot establish these properties. For example, a sender that buffers an increasing number of frames could maintain a stable display rate while the age of each displayed picture increases. The implementation therefore checks frame freshness as well as frame arrival.
+\section{Scope of Project}
 
-\section{Feasibility}
-\paragraph{Technical.} CARLA supplies vehicle dynamics, cameras and route information through a Python API. GPU inference and rendering can share a workstation; the browser remains usable on an operator laptop. The December evaluation establishes that the available GPU can replay the chosen estimator. The proposed two-network trial adds network and encoder load to that test.
-\paragraph{Economic.} Existing workstations, open-source models and simulator assets avoid the cost of instrumenting a physical vehicle. The practical costs are GPU time, disk space for raw image bundles and access to a relay where direct WebRTC connectivity fails. Sampling a subset of frames limits storage while retaining aligned inputs for later experiments.
-\paragraph{Operational and ethical.} A simulation permits repeatable encounters with blocked routes and poor visibility. The operator needs visible authority, a reliable stop control and clear labels distinguishing observed from estimated video. A future participant study also needs consent, pseudonymous trial identifiers and a consistent practice session. The recorded six-drive image experiment used simulator-controlled routes.
+The scope of \textit{GhostDriver} encompasses the end-to-end software stack required for controlled remote-driving and predictive-display research within CARLA 0.9.15/0.9.16:
+
+\begin{itemize}
+  \item \textbf{Operator Cockpit (Frontend):} A React~19, Vite~8, and Zustand~5 browser application providing authenticated session management, hardware-composited WebRTC video rendering, physics-aware 50~Hz keyboard and gamepad control shaping, live automotive telemetry gauges and sparklines, research scenario controls, and real-time multi-stage FPS/latency diagnostics.
+  \item \textbf{Signaling and Safety Hub (Backend):} A Node.js, Express~4, and Socket.IO~4 broker enforcing split-token role authentication, single-operator mutual exclusion, post-auth STUN/TURN ICE configuration, monotonic command sequencing, safety-epoch race cancellation, and a 100~ms supervision watchdog.
+  \item \textbf{Vehicle Bridge and AI Engine (Python/GPU Host):} A multi-threaded CARLA bridge integrating \texttt{aiortc} WebRTC streaming (5~Mbps H.264 / sharp VP8), \texttt{YOLOv8n} road-object perception, vendored \texttt{RAFT-Small} optical flow with CUDA Graph acceleration and automatic FP16$\rightarrow$FP32 fallback, full-resolution pan-stabilized RK2 + Lanczos-3 GPU warping, Traffic Manager autonomous route following, debounced takeover policies, and bounded asynchronous trial recording.
+  \item \textbf{Offline Evaluation and Reproducibility:} Standalone scripts (\texttt{evaluate\_trials.py}, \texttt{benchmark\_prediction.py}) verifying causal timestamp alignment, computing FP64 MAE/PSNR/SSIM metrics on unannotated raw frames, and auditing takeover timing on a single monotonic clock.
+\end{itemize}
+
+The project scope explicitly terminates at the CARLA simulator actuator. Physical vehicle braking calibration, automotive-grade hardware certification, and public-road deployment lie outside the current scope. Furthermore, while the software verification suites and 507-frame recorded CARLA~0.9.16 benchmarks are completed at the midterm milestone, live two-computer cross-network acceptance tests and counterbalanced human operator trials constitute the primary remaining work for final defense.

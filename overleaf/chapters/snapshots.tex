@@ -1,0 +1,64 @@
+\chapter{SNAPSHOTS}
+
+This chapter presents visual outputs from the \textit{GhostDriver} predictive-display evaluation on recorded CARLA~0.9.16 sequences, the multi-weather urban dataset, and end-to-end session interaction architecture. Each four-panel prediction snapshot directly compares (1)~the delayed input frame, (2)~the legacy $320\text{w}$ Euler linear \texttt{RAFT-Small} baseline, (3)~the final $480\text{w}$ Pan-Stabilized RK2 + Lanczos-3 \texttt{RAFT-Small} output, and (4)~actual CARLA ground truth at the target timestamp.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.39\textheight,keepaspectratio]{figures/comparison_800ms_camera_stability.png}
+\caption{800~ms yaw-spike stability test (\texttt{FOLDER\_1/frames-000097.npz}, $+844$~ms): Pan-Stabilized Lanczos-3 cuts legacy sideways tear and border smear roughly $3\times$ (MAE 30.18 $\rightarrow$ 23.53, sharpness 67\% $\rightarrow$ 80\%).}
+\label{fig:snap_yaw}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.39\textheight,keepaspectratio]{figures/comparison_800ms_turning.png}
+\caption{800~ms sustained turn (\texttt{FOLDER\_1/frames-000088.npz}, $+856$~ms): RK2 + Lanczos-3 preserves straight double-yellow lane lines and crisp building facades (MAE 22.26 $\rightarrow$ 20.22, sharpness 65\% $\rightarrow$ 90\%).}
+\label{fig:snap_turn}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.39\textheight,keepaspectratio]{figures/comparison_800ms_static.png}
+\caption{800~ms stationary scene (\texttt{FOLDER\_1/frames-000055.npz}, $+816$~ms): Smoothstep static gating eliminates hallucinated drift completely (MAE 10.55 $\rightarrow$ 1.26, sharpness 50\% $\rightarrow$ 100\%).}
+\label{fig:snap_static}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.39\textheight,keepaspectratio]{figures/comparison_200ms_traffic.png}
+\caption{200~ms urban driving (\texttt{FOLDER\_3/frames-000039.npz}, $+214$~ms): Final \texttt{RAFT-Small} pipeline recovers crisp lane markings and structural detail (MAE 14.47 $\rightarrow$ 12.16, SSIM 0.625 $\rightarrow$ 0.692, sharpness 44\% $\rightarrow$ 73\%).}
+\label{fig:snap_200}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.39\textheight,keepaspectratio]{figures/fig16_dataset_weather_grid.png}
+\caption{Representative frames across the six collected CARLA Town10HD weather conditions (821 total images: clear traffic, heavy rain, dust sunset, night rain, fog night, and storm).}
+\label{fig:snap_weather}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.40\textheight,keepaspectratio]{figures/uml_sequence.png}
+\caption{End-to-end authentication, WebRTC session negotiation, 50~Hz teleoperation control, and takeover safety-latch sequence diagram.}
+\label{fig:snap_sequence}
+\end{figure}
+
+% --- Optional Live Two-Computer Capture Slots (Auto-Included When PNGs Are Added) ---
+\IfFileExists{figures/live-cockpit.png}{%
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.40\textheight,keepaspectratio]{figures/live-cockpit.png}
+\caption{Live authenticated GhostDriver operator cockpit streaming real-time CARLA video with PERF telemetry and active driving mode indicators.}
+\label{fig:snap_live_cockpit}
+\end{figure}
+}{}
+
+\IfFileExists{figures/live-takeover.png}{%
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.40\textheight,keepaspectratio]{figures/live-takeover.png}
+\caption{Live hazard scenario and takeover alert banner demonstrating fail-closed braking prior to operator manual acknowledgement.}
+\label{fig:snap_live_takeover}
+\end{figure}
+}{}

@@ -1,47 +1,113 @@
 \documentclass[12pt,a4paper,oneside]{report}
+
+% --- Encoding & Typography (Times New Roman, 1.5 line spacing per IOE format) ---
+\usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage[margin=26mm]{geometry}
-\usepackage{lmodern,graphicx,booktabs,tabularx,amsmath,pdflscape}
-\usepackage[hidelinks]{hyperref}
+\usepackage{mathptmx}
+\usepackage{setspace}
+\onehalfspacing
+
+% --- Page Geometry (IOE Pashchimanchal Campus Binding Margins) ---
+\usepackage[left=1.5in,right=1in,top=1in,bottom=1in]{geometry}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5\baselineskip}
 \setlength{\emergencystretch}{2em}
+\pagestyle{plain}
+
+% --- Tables, Figures, Math & Lists ---
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{cite}
+
+\captionsetup{font=small,labelfont=bf,skip=6pt}
+\renewcommand{\arraystretch}{1.25}
+\setlist[itemize]{leftmargin=1.5em,itemsep=3pt,topsep=4pt}
+\setlist[enumerate]{leftmargin=1.8em,itemsep=3pt,topsep=4pt}
+
+% --- Heading Styles Matching mid_term_report.pdf ---
+\usepackage{titlesec}
+\titleformat{\chapter}[hang]
+  {\normalfont\Large\bfseries}
+  {\thechapter.\quad}
+  {0pt}
+  {}
+\titleformat{name=\chapter,numberless}[hang]
+  {\normalfont\Large\bfseries}
+  {}
+  {0pt}
+  {}
+\titlespacing*{\chapter}{0pt}{0pt}{18pt}
+
+\titleformat{\section}[hang]
+  {\normalfont\large\bfseries}
+  {\thesection.\quad}
+  {0pt}
+  {}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+
+\titleformat{\subsection}[hang]
+  {\normalfont\normalsize\bfseries}
+  {\thesubsection.\quad}
+  {0pt}
+  {}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+
+% --- Standard List Titles ---
+\renewcommand{\contentsname}{TABLE OF CONTENTS}
+\renewcommand{\listfigurename}{List of Figures}
+\renewcommand{\listtablename}{List of Tables}
+\renewcommand{\bibname}{References}
+
+% --- Hyperlinks (Loaded Last) ---
+\usepackage[hidelinks,breaklinks=true]{hyperref}
+
 \input{metadata}
+
 \begin{document}
+
+% --- Cover Page (Unnumbered) ---
 \hypersetup{pageanchor=false}
 \input{frontmatter/cover}
-% Body typography begins after the unchanged cover.
-\linespread{1.10}\selectfont
-\renewcommand{\arraystretch}{1.15}
-\setlength{\belowcaptionskip}{6pt}
-\renewcommand{\tabularxcolumn}[1]{>{\raggedright\arraybackslash}p{#1}}
-\raggedbottom
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{5pt plus 1pt minus 1pt}
-\makeatletter
-\renewcommand{\@makechapterhead}[1]{%
-  {\parindent\z@\raggedright\normalfont\Large\bfseries
-   \ifnum\c@secnumdepth>\m@ne\thechapter.\quad\fi
-   #1\par\nobreak\vskip 16pt}}
-\renewcommand{\@makeschapterhead}[1]{%
-  {\parindent\z@\raggedright\normalfont\Large\bfseries
-   #1\par\nobreak\vskip 16pt}}
-\makeatother
+
+% --- Front Matter (Lowercase Roman Numerals: i, ii, iii, ...) ---
+\clearpage
 \pagenumbering{roman}
 \hypersetup{pageanchor=true}
 \input{frontmatter/preliminaries}
-\clearpage\pagenumbering{arabic}
+
+% --- Main Body (Arabic Numerals: 1, 2, 3, ...) ---
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
 \input{chapters/introduction}
 \input{chapters/literature}
 \input{chapters/methodology}
 \input{chapters/model}
 \input{chapters/control}
 \input{chapters/completed}
-\input{chapters/results}
+\input{chapters/challenges}
 \input{chapters/remaining}
+\input{chapters/results}
+\input{chapters/observations}
+\input{chapters/limitations}
 \input{chapters/conclusion}
-\clearpage\phantomsection\addcontentsline{toc}{chapter}{References}
-\renewcommand{\bibname}{References}
+\input{chapters/snapshots}
+
+% --- References (IEEE Format) ---
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{REFERENCES}
 \bibliographystyle{IEEEtran}
 \bibliography{references}
-\appendix
-\input{chapters/appendix}
+
 \end{document}

@@ -1,25 +1,45 @@
-\chapter{Challenges, Limitations, and Remaining Work}
-\section{Where prediction can fail}
-Flow extrapolation assumes that recent motion continues. When a car turns or brakes, that assumption can fail between observations. At an occlusion boundary, a surface revealed in the target image may have been hidden in both input images. Warping the old frame then stretches an adjacent texture into the missing region. A small pedestrian can occupy too few pixels to influence an image-wide score strongly. The signed-gain plot retains these regressions. Foreground-specific scoring would make their importance easier to assess.
+\chapter{WORK REMAINING}
 
-A second challenge is the time spent making the prediction. Even a visually accurate frame may arrive too late to guide a maneuver. Browser receipt times and simulator timestamps come from different clocks. The protocol records the injected horizon, sender processing time, received frame rate and network round-trip time separately. This preserves the distinction between an experimental delay setting and the age experienced at the screen.
+\section{Primary Objective: Two-Computer Validation and Human-in-the-Loop Evaluation}
 
-\section{Threats to interpretation}
-\paragraph{Repeated observations.} Adjacent samples may show the same vehicle or lane boundary for several seconds. Counting 558 pairs is appropriate for a frame-level win rate. Estimating uncertainty about new drives also requires independently sampled routes and sessions. Two drives per horizon supply limited evidence about variation across towns.
-\paragraph{Condition selection.} The repeats used different junction preferences. One stalled 500 ms drive was replaced by a moving drive. This increased coverage of vehicle motion but changed the mix of cases because the delayed baseline can be very strong at rest. A larger study should predefine stationary and moving strata and report exclusions with reasons.
-\paragraph{Visual quality and task risk.} Image-wide MAE weights all colour values equally. A small pedestrian can occupy few pixels, so a better reconstruction of the background may outweigh a worse error on the pedestrian. Local error near foreground objects and human takeover outcomes would address questions left open by full-frame scores.
-\paragraph{Configuration attribution.} The six-drive experiment used one combined model configuration. Comparison with unrelated drives cannot isolate the contribution of ten refinements, damping, cap or precision. Replay identical frames with one setting changed to measure that contribution, then reserve separate drives for final evaluation.
+While the complete software stack, GPU acceleration pipeline, pan-stabilized predictive display, and 507-frame recorded CARLA~0.9.16 benchmarks are finished at the midterm milestone, the decisive remaining objective for the final major project defense is to execute \textbf{live two-computer cross-network validation} and \textbf{counterbalanced human-in-the-loop operator trials} under live CARLA Unreal Engine~4 execution. Image-similarity improvements (MAE, PSNR, SSIM, sharpness) alone cannot establish driving safety; the final phase must empirically quantify whether predictive display improves human steering stability, hazard avoidance, and takeover response time once real network jitter, live rendering load, and human reaction time are included.
 
-\section{Validation sequence}
+\section{Phase 1: Target Host Verification and Configuration Alignment}
+
+The first step before live data collection is resolving the minor pre-existing configuration mismatch in \texttt{carla-service/.env.example} (where \texttt{AI\_MODE=off} conflicts with \texttt{PREDICTION=raft} during \texttt{test\_config.py}) so that 100\% of Python unit and config tests pass cleanly. On the dedicated Windows GPU host, we will verify exact CARLA~0.9.16 client/server parity via \texttt{check\_setup.py --prediction raft}, confirm \texttt{CUDA~13.0} / \texttt{mixed\_fp16} execution alongside live \texttt{CarlaUE4.exe}, and archive exact Git commit hashes, model SHA-256 checksums, and GPU driver versions in the baseline manifest.
+
+\section{Phase 2: Two-Network and TURN Relay Acceptance Testing}
+
+Using the portable \texttt{package\_sender.py} deployment bundle on the GPU workstation and the browser cockpit on a separate operator laptop across distinct networks, we will execute full cross-network acceptance tests:
+
+\begin{itemize}
+  \item Validate direct peer-to-peer WebRTC negotiation and forced TURN-only relay connectivity (\texttt{relayOnly=true}) under realistic WAN latency and packet loss.
+  \item Measure true end-to-end WebRTC RTT, decoded vs.\ browser-painted Displayed FPS (\texttt{requestVideoFrameCallback}), and 50~Hz command acknowledgement timing.
+  \item Perform fault-injection drills---dropping the video track mid-autonomy, simulating sender disconnect, and blurring the browser window---to verify that fail-closed braking engages within 750~ms and persists across reconnect until explicit operator resumption.
+\end{itemize}
+
+\section{Phase 3: Live UE4 Sustained Precision and FPS Benchmarking}
+
+Because the 30.0~FPS optimized benchmarks to date replayed recorded CARLA~0.9.16 frames through real \texttt{aiortc} loopback without \texttt{CarlaUE4.exe} sharing the GPU, Phase~3 will measure live sustained simulation FPS, sensor FPS, processed FPS, and displayed FPS simultaneously under \texttt{Town10HD\_Opt} with 55 background traffic actors. Matched runs will compare \texttt{fp32} vs.\ \texttt{mixed\_fp16} inference, log VRAM headroom, monitor FP16 fallback counters, and verify \texttt{TrialRecorder} zero-drop logging under continuous load.
+
+\section{Phase 4: Counterbalanced Operator Teleoperation Trials}
+
+To rigorously answer the central research question, we will conduct structured operator trials following \texttt{docs/RESEARCH\_PROTOCOL.md}:
+
 \begin{enumerate}
-\item \textbf{Verify the target setup.} Resolve the recorded configuration discrepancy; match the CARLA client and server versions; exercise the camera, model loading and brake latch on the GPU workstation. Record the exact software revision, model hashes and device settings.
-\item \textbf{Check the complete connection.} Connect the operator laptop over a second network. Record decoded video and input acknowledgements on both direct and relay paths. Interrupt monitoring during supervised driving and verify that braking persists after reconnect. Collect the dashboard, comparison, takeover and relay captures listed in Appendix~\ref{app:evidence}.
-\item \textbf{Measure the processing budget.} Replay matched conditions with single- and half-precision inference. Log sustained frame rate, inference time, fallback events and recording drops. Check aligned saved images for long-horizon distortions. Keep hardware, resolution and model settings fixed between precision conditions.
-\item \textbf{Run paired operator trials.} Give each participant practice on a separate route, then counterbalance the order of delayed-only and predicted-only views. Hide the reference and keep the route, hazard configuration, visual delay and recording settings comparable. Record completion, collisions, lane events and takeover timing, including aborted trials. Compare paired differences within each operator and report variation across operators and scenarios.
+  \item \textbf{Onboarding and Practice:} Provide each consenting participant (assigned an anonymized participant ID with zero personal data in logs) an unrecorded warm-up drive on a separate route to familiarize them with 50~Hz smooth keyboard/gamepad controls and takeover alerts.
+  \item \textbf{Counterbalanced Experimental Matrix:} Evaluate each operator across matched \texttt{delayed}-only and \texttt{predicted}-only display conditions (hiding the diagnostic reference panel) across representative delays (200~ms, 500~ms, 800~ms) and hazard scenarios (\texttt{normal}, \texttt{rain}, \texttt{landslide}, \texttt{combined}), varying trial order to cancel learning effects.
+  \item \textbf{Dual-Axis Evaluation:} Run \texttt{evaluate\_trials.py} on all completed and aborted recordings to report paired visual fidelity (MAE, PSNR, SSIM, worse-case counts) separately from driving task performance (route completion rate, collisions, lane invasions, path deviation, and sender-clock takeover acknowledgement/first-action latency).
 \end{enumerate}
-CARLA advances asynchronously in this implementation. A repeated seed can reproduce a configuration without reproducing the exact trajectory. Saved frames give the cleaner paired comparison of image quality; repeated drives address the separate question of operator response.
 
-\section{Operator study and completion criteria}
-Use matched routes and hazard configurations with equal practice time. Counterbalance display order within operators and hide the actual reference during scored runs. Record actual traffic and achieved horizons. A scenario seed specifies initialization, while asynchronous physics and driver decisions can produce different trajectories.
+\section{Phase 5: Optional Extensions, Statistical Analysis, and Final Documentation}
 
-Record route completion, collisions, lane events and the sender-clock intervals from trigger to manual acknowledgement and first manual input. Report interrupted runs with their cause. Compare paired differences within each operator before pooling across participants. A relay failure should generate a network diagnostic record; a completed local replay can still evaluate image quality independently.
+If schedule and GPU headroom permit, we will evaluate two targeted research extensions: (1)~integrating lightweight monocular depth priors~\cite{yang2024depthanythingv2} or fine-tuning \texttt{YOLOv8n} on CARLA-specific roadblock/hazard frames to close the COCO128 domain gap, and (2)~comparing within-operator paired differences statistically across scenarios. Final deliverables will consolidate live trial captures, statistical tables, open-source documentation, and the final defense thesis.
+
+\section{Contingency Plan}
+
+If cross-network TURN bandwidth constrains 5~Mbps H.264/VP8 streaming on campus or cellular networks, the bridge's built-in \texttt{--bitrate-kbps} tuning and opt-in \texttt{--adaptive-quality} resolution scaler ($1.0\times \rightarrow 0.75\times \rightarrow 0.5\times$) provide immediate graceful degradation without sacrificing control safety. If simultaneous UE4 rendering and 480~px \texttt{RAFT-Small} inference exceed a 33.3~ms frame budget on a lower-tier test GPU, reducing \texttt{--flow-width} to 384~px or 320~px preserves >30~FPS throughput with minimal quality drop. Should external participant recruitment be limited, structured repeated within-team counterbalanced trials across seeded hazard routes will still yield valid paired behavioral baselines alongside full offline frame-pair evaluations.
+
+\section{Expected Outcomes}
+
+By the final defense, \textit{GhostDriver} will deliver a fully validated, open-source teleoperation and predictive-display research platform demonstrating: (1)~verified cross-network direct and TURN-relayed remote driving with zero safety-invariant violations, (2)~sustained real-time live CARLA~0.9.16 frame rates under concurrent \texttt{YOLOv8n} + \texttt{RAFT-Small} GPU execution, and (3)~empirically rigorous paired evidence quantifying both the visual-reconstruction benefits and human-driving impact (as well as explicit failure regimes) of lightweight optical-flow latency compensation across 200--800~ms delays.
